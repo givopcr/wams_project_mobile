@@ -61,8 +61,9 @@ COPY . .
 # Salin hasil build frontend dari Stage 1
 COPY --from=frontend /app/public/build ./public/build
 
-# Hapus file dev-only & bangun autoloader optimal
+# Hapus file dev-only, pastikan LF line ending di entrypoint, & bangun autoloader optimal
 RUN rm -f public/hot wams_project \
+    && sed -i 's/\r$//' /var/www/html/docker/entrypoint.prod.sh \
     && composer dump-autoload --optimize --no-dev \
     && chmod +x /var/www/html/docker/entrypoint.prod.sh \
     && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
