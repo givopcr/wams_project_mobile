@@ -28,8 +28,8 @@ class BarangController extends Controller
             'kategori',
             'units' => function ($q) {
                 $q->withCount('validLogbooks as total_peminjaman')
-                  ->with(['latestUsageLogbook.user', 'activeLogbook.user']);
-            }
+                    ->with(['latestUsageLogbook.user', 'activeLogbook.user']);
+            },
         ]);
 
         if ($request->filled('kategori_id')) {
@@ -49,9 +49,9 @@ class BarangController extends Controller
             $search = $request->q;
             $query->where(function ($q) use ($search) {
                 $q->where('nama_barang', 'like', "%{$search}%")
-                  ->orWhere('kode_barang', 'like', "%{$search}%")
-                  ->orWhere('lokasi', 'like', "%{$search}%")
-                  ->orWhereHas('units', fn ($qu) => $qu->where('kode_unit', 'like', "%{$search}%"));
+                    ->orWhere('kode_barang', 'like', "%{$search}%")
+                    ->orWhere('lokasi', 'like', "%{$search}%")
+                    ->orWhereHas('units', fn ($qu) => $qu->where('kode_unit', 'like', "%{$search}%"));
             });
         }
 
@@ -60,6 +60,7 @@ class BarangController extends Controller
         $barangList->getCollection()->transform(function ($b) {
             $tipeBarang = $b->isHabisPakai() ? 'habis_pakai' : 'aset';
             $isHabisPakai = $tipeBarang === 'habis_pakai';
+
             return [
                 'id' => $b->id,
                 'kategori_id' => $b->kategori_id,
@@ -205,6 +206,7 @@ class BarangController extends Controller
                     'keterangan' => 'Stok awal saat pendaftaran barang',
                 ]);
             }
+
             return back()->with('success', "Barang habis pakai {$barang->nama_barang} berhasil dibuat.");
         }
 
@@ -219,6 +221,7 @@ class BarangController extends Controller
                     'kondisi' => 'baik',
                 ]);
             }
+
             return back()->with('success', "Barang berhasil dibuat beserta {$jumlahUnit} unit fisik siap pakai.");
         }
 
@@ -267,7 +270,7 @@ class BarangController extends Controller
     public function destroy($id): RedirectResponse
     {
         $barang = Barang::with('units')->find($id);
-        if (!$barang) {
+        if (! $barang) {
             return redirect()->route('admin.barang')->with('success', 'Barang sudah berhasil dihapus.');
         }
 
@@ -471,7 +474,7 @@ class BarangController extends Controller
     public function destroyUnit($id): RedirectResponse
     {
         $unit = BarangUnit::find($id);
-        if (!$unit) {
+        if (! $unit) {
             return back()->with('success', 'Unit fisik sudah berhasil dihapus.');
         }
 
@@ -562,4 +565,3 @@ class BarangController extends Controller
         return Inertia::render('Scanner/Index');
     }
 }
-

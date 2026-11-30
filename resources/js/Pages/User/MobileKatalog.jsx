@@ -263,14 +263,12 @@ export default function MobileKatalog({
                                 type="button"
                                 onClick={(e) => {
                                     e.stopPropagation();
-                                    router.visit(
-                                        `/user/scanner?target=${encodeURIComponent(item.nama_barang)}`
-                                    );
+                                    router.visit(`/user/barang/${item.id}`);
                                 }}
                                 className="w-full h-[34px] bg-[#DC2626] hover:bg-[#B91C1C] text-white rounded-[9px] flex items-center justify-center gap-1.5 text-[11px] font-extrabold transition-colors cursor-pointer"
                             >
-                                <QrCode size={14} />
-                                <span>Scan QR Unit</span>
+                                <span>Pilih Barang</span>
+                                <ChevronRight size={14} />
                             </button>
                         )}
                     </div>

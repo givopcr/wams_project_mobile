@@ -552,69 +552,65 @@ class UserWebController extends Controller
 
         // 2. Cek apakah QR adalah QR Kategori
         // Format didukung: /scan/kategori/{id}, scan/kategori/{id}, kategori/{id}, kat-1, ID numerik, atau nama kategori
+        $matchedKat = null;
         if (
             preg_match('#(?:^|/)scan/kategori/(\d+)#i', $raw, $katMatch) ||
             preg_match('#^kategori/(\d+)#i', $raw, $katMatch) ||
             preg_match('#^(?:kategori|kat)[-_\s]?(\d+)$#i', $raw, $katMatch)
         ) {
-            $kat = KategoriBarang::withCount('barang')->with('units')->find((int) $katMatch[1]);
-            if ($kat) {
-                return response()->json([
-                    'success' => true,
-                    'type' => 'kategori',
-                    'data' => [
-                        'id' => $kat->id,
-                        'nama_kategori' => $kat->nama_kategori,
-                        'tipe' => $kat->tipe ?? 'aset',
-                        'is_habis_pakai' => $kat->isHabisPakai(),
-                        'total_barang' => $kat->barang_count,
-                        'total_unit' => $kat->units->count(),
-                        'tersedia' => $kat->units->where('status', 'tersedia')->count(),
-                        'qr_code' => $kat->qr_code ?: "/scan/kategori/{$kat->id}",
-                    ],
-                ]);
-            }
+            $matchedKat = KategoriBarang::withCount('barang')->with(['units', 'barang.units'])->find((int) $katMatch[1]);
+        } elseif (is_numeric($raw)) {
+            $matchedKat = KategoriBarang::withCount('barang')->with(['units', 'barang.units'])->find((int) $raw);
         }
 
-        if (is_numeric($raw)) {
-            $kat = KategoriBarang::withCount('barang')->with('units')->find((int) $raw);
-            if ($kat) {
-                return response()->json([
-                    'success' => true,
-                    'type' => 'kategori',
-                    'data' => [
-                        'id' => $kat->id,
-                        'nama_kategori' => $kat->nama_kategori,
-                        'tipe' => $kat->tipe ?? 'aset',
-                        'is_habis_pakai' => $kat->isHabisPakai(),
-                        'total_barang' => $kat->barang_count,
-                        'total_unit' => $kat->units->count(),
-                        'tersedia' => $kat->units->where('status', 'tersedia')->count(),
-                        'qr_code' => $kat->qr_code ?: "/scan/kategori/{$kat->id}",
-                    ],
-                ]);
-            }
+        if (! $matchedKat) {
+            $matchedKat = KategoriBarang::withCount('barang')->with(['units', 'barang.units'])
+                ->where('qr_code', $raw)
+                ->orWhere('qr_code', '/'.ltrim($raw, '/'))
+                ->orWhere('nama_kategori', $raw)
+                ->orWhere('nama_kategori', 'like', "%{$raw}%")
+                ->first();
         }
 
-        $katByCode = KategoriBarang::withCount('barang')->with('units')
-            ->where('qr_code', $raw)
-            ->orWhere('qr_code', '/'.ltrim($raw, '/'))
-            ->orWhere('nama_kategori', $raw)
-            ->orWhere('nama_kategori', 'like', "%{$raw}%")
-            ->first();
-        if ($katByCode) {
+        if ($matchedKat) {
+            $barangsInKat = $matchedKat->barang->sortBy('nama_barang')->values()->map(function ($b) use ($matchedKat) {
+                $availUnits = $b->units->where('status', 'tersedia')->values()->map(fn ($u) => [
+                    'id' => $u->id,
+                    'kode_unit' => $u->kode_unit,
+                    'nomor_seri' => $u->nomor_seri,
+                    'kondisi' => $u->kondisi,
+                    'status' => $u->status,
+                ]);
+
+                return [
+                    'id' => $b->id,
+                    'nama_barang' => $b->nama_barang,
+                    'kode_barang' => $b->kode_barang,
+                    'kategori' => $matchedKat->nama_kategori,
+                    'gambar_url' => $b->gambar_url,
+                    'is_habis_pakai' => $b->isHabisPakai(),
+                    'perlu_persetujuan' => (bool) $b->perlu_persetujuan,
+                    'stok_saat_ini' => $b->stok_saat_ini ?? 0,
+                    'satuan' => $b->satuan ?? 'unit',
+                    'total_unit' => $b->units->count(),
+                    'tersedia' => $availUnits->count(),
+                    'available_units' => $availUnits,
+                ];
+            });
+
             return response()->json([
                 'success' => true,
                 'type' => 'kategori',
                 'data' => [
-                    'id' => $katByCode->id,
-                    'nama_kategori' => $katByCode->nama_kategori,
-                    'tipe' => $katByCode->tipe ?? 'aset',
-                    'is_habis_pakai' => $katByCode->isHabisPakai(),
-                    'total_barang' => $katByCode->barang_count,
-                    'total_unit' => $katByCode->units->count(),
-                    'tersedia' => $katByCode->units->where('status', 'tersedia')->count(),
-                    'qr_code' => $katByCode->qr_code ?: "/scan/kategori/{$katByCode->id}",
+                    'id' => $matchedKat->id,
+                    'nama_kategori' => $matchedKat->nama_kategori,
+                    'tipe' => $matchedKat->tipe ?? 'aset',
+                    'is_habis_pakai' => $matchedKat->isHabisPakai(),
+                    'total_barang' => $matchedKat->barang_count,
+                    'total_unit' => $matchedKat->units->count(),
+                    'tersedia' => $matchedKat->units->where('status', 'tersedia')->count(),
+                    'qr_code' => $matchedKat->qr_code ?: "/scan/kategori/{$matchedKat->id}",
+                    'barangs' => $barangsInKat,
                 ],
             ]);
         }

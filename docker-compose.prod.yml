@@ -1,0 +1,70 @@
+name: wams_production
+
+# =============================================================
+# WAMS - Docker Compose Khusus Produksi (VPS / Coolify)
+# Jalankan di server dengan:
+#   docker compose -f docker-compose.prod.yml up -d --build
+# Catatan: File docker-compose.yml lokal tetap utuh & tidak berubah.
+# =============================================================
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    container_name: wams-app-prod
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - storage_public:/var/www/html/storage/app/public
+      - public_shared:/var/www/public-shared
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - wams_internal
+
+  nginx:
+    image: nginx:alpine
+    container_name: wams-nginx-prod
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-80}:80"
+    volumes:
+      - public_shared:/var/www/html/public:ro
+      - storage_public:/var/www/html/storage/app/public:ro
+      - ./docker/nginx/prod.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+    networks:
+      - wams_internal
+
+  # Database MySQL terisolasi (TIDAK mengekspos port ke internet, tanpa phpMyAdmin)
+  mysql:
+    image: mysql:8.0
+    container_name: wams-mysql-prod
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: "${DB_DATABASE:-wams_project}"
+      MYSQL_USER: "${DB_USERNAME:-wams_user}"
+      MYSQL_PASSWORD: "${DB_PASSWORD}"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:-${DB_PASSWORD}}"
+    volumes:
+      - mysql_prod_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    networks:
+      - wams_internal
+
+volumes:
+  mysql_prod_data:
+  storage_public:
+  public_shared:
+
+networks:
+  wams_internal:
+    driver: bridge

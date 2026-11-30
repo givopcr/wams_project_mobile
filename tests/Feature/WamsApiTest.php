@@ -3,11 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Barang;
-use App\Models\BarangUnit;
 use App\Models\KategoriBarang;
 use App\Models\Logbook;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class WamsApiTest extends TestCase
@@ -17,6 +17,7 @@ class WamsApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake('public');
 
         $this->seed();
     }

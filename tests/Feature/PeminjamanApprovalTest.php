@@ -8,6 +8,7 @@ use App\Models\KategoriBarang;
 use App\Models\Logbook;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PeminjamanApprovalTest extends TestCase
@@ -15,12 +16,15 @@ class PeminjamanApprovalTest extends TestCase
     use RefreshDatabase;
 
     protected User $user;
+
     protected User $admin;
+
     protected KategoriBarang $kategori;
 
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake('public');
 
         $this->user = User::factory()->create([
             'nama' => 'User Teknisi',

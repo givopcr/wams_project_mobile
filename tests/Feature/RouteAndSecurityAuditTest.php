@@ -8,6 +8,7 @@ use App\Models\KategoriBarang;
 use App\Models\Logbook;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class RouteAndSecurityAuditTest extends TestCase
@@ -27,6 +28,7 @@ class RouteAndSecurityAuditTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake('public');
 
         $this->admin = User::factory()->create([
             'nama' => 'Administrator Utama',

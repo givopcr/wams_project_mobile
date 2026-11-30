@@ -22,6 +22,7 @@ import {
 import axios from 'axios';
 import jsQR from 'jsqr';
 import { compressImageFile } from '@/utils/imageCompressor';
+import CustomSelect from '@/components/CustomSelect';
 
 export default function MobileScanner({
     categories = [],
@@ -41,6 +42,8 @@ export default function MobileScanner({
     const [isSwitchingCamera, setIsSwitchingCamera] = useState(false);
     const [showManualSheet, setShowManualSheet] = useState(false);
     const [borrowDurationPreset, setBorrowDurationPreset] = useState(120);
+    const [customDurationValue, setCustomDurationValue] = useState('');
+    const [customDurationUnit, setCustomDurationUnit] = useState('jam'); // 'jam' | 'hari'
     const [sheetError, setSheetError] = useState(null);
 
     const videoRef = useRef(null);
@@ -66,7 +69,7 @@ export default function MobileScanner({
     } = useForm({
         barang_id: '',
         barang_unit_id: '',
-        keperluan: 'Pekerjaan / Praktikum Workshop',
+        keperluan: '',
         batas_kembali: calculateDeadline(120),
         foto_pinjam: '',
     });
@@ -110,7 +113,64 @@ export default function MobileScanner({
 
     const handleDurationPresetChange = (minutes) => {
         setBorrowDurationPreset(minutes);
+        setCustomDurationValue('');
         setBorrowData('batas_kembali', calculateDeadline(minutes));
+    };
+
+    const handleCustomDurationChange = (valStr, unitStr) => {
+        setCustomDurationValue(valStr);
+        setCustomDurationUnit(unitStr);
+        const num = parseFloat(valStr);
+        if (num && num > 0) {
+            setBorrowDurationPreset('custom');
+            const mins = Math.round(num * (unitStr === 'hari' ? 1440 : 60));
+            setBorrowData('batas_kembali', calculateDeadline(mins));
+        }
+    };
+
+    const handleSelectBarangFromCategory = (barangItem) => {
+        if (barangItem.is_habis_pakai) {
+            router.visit(`/user/katalog?kategori_id=${scannedCategory.id}&mode=category_list`);
+            return;
+        }
+        const availUnits = barangItem.available_units || [];
+        if (availUnits.length === 0) {
+            router.visit(`/user/barang/${barangItem.id}`);
+            return;
+        }
+        const firstUnit = availUnits[0];
+        setScannedCategory(null);
+        setScannedUnit({
+            id: firstUnit.id,
+            kode_unit: firstUnit.kode_unit,
+            nomor_seri: firstUnit.nomor_seri,
+            kondisi: firstUnit.kondisi,
+            status: 'tersedia',
+            is_borrowed_by_me: false,
+            active_logbook_id: null,
+            available_units: availUnits,
+            barang: {
+                id: barangItem.id,
+                nama_barang: barangItem.nama_barang,
+                kode_barang: barangItem.kode_barang,
+                kategori: barangItem.kategori || scannedCategory?.nama_kategori,
+                perlu_persetujuan: Boolean(barangItem.perlu_persetujuan),
+                is_habis_pakai: Boolean(barangItem.is_habis_pakai),
+                gambar_url: barangItem.gambar_url,
+            },
+        });
+        setSheetError(null);
+        setBorrowDurationPreset(120);
+        setCustomDurationValue('');
+        setCustomDurationUnit('jam');
+        setBorrowData({
+            barang_id: barangItem.id,
+            barang_unit_id: firstUnit.id,
+            keperluan: '',
+            batas_kembali: calculateDeadline(120),
+            foto_pinjam: '',
+        });
+        resetReturn();
     };
 
     const playBeep = () => {
@@ -319,6 +379,7 @@ export default function MobileScanner({
             img.src = event.target.result;
         };
         reader.readAsDataURL(file);
+        e.target.value = '';
     };
 
     const handleLookup = async (codeToLookup) => {
@@ -353,10 +414,13 @@ export default function MobileScanner({
                 setScannedUnit(u);
                 setShowManualSheet(false);
                 setSheetError(null);
+                setBorrowDurationPreset(120);
+                setCustomDurationValue('');
+                setCustomDurationUnit('jam');
                 setBorrowData({
                     barang_id: u.barang.id,
                     barang_unit_id: u.id,
-                    keperluan: 'Pekerjaan / Praktikum Workshop',
+                    keperluan: '',
                     batas_kembali: calculateDeadline(120),
                     foto_pinjam: '',
                 });
@@ -377,6 +441,10 @@ export default function MobileScanner({
     const handleConfirmBorrow = (e) => {
         e.preventDefault();
         setSheetError(null);
+        if (borrowDurationPreset === 'custom' && (!customDurationValue || parseFloat(customDurationValue) <= 0)) {
+            setSheetError('Masukkan jumlah durasi peminjaman terlebih dahulu.');
+            return;
+        }
         if (!borrowData.foto_pinjam) {
             setSheetError('Foto kondisi barang sebelum dipinjam wajib diambil/diunggah.');
             return;
@@ -468,6 +536,13 @@ export default function MobileScanner({
 
             <div className="relative w-full h-[calc(100vh-122px)] min-h-[520px] bg-black overflow-hidden flex flex-col items-center justify-center select-none">
                 <canvas ref={canvasRef} className="hidden" />
+                <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageUpload}
+                    className="hidden"
+                />
 
                 {/* Live Camera Feed */}
                 <video
@@ -500,50 +575,7 @@ export default function MobileScanner({
                     </div>
                 )}
 
-                {/* Top Scan Mode Switcher (Semua | Per Kategori | Per Barang) */}
-                {cameraActive && !scannedUnit && !scannedCategory && (
-                    <div className="absolute top-4 left-4 right-4 z-20 flex items-center justify-center">
-                        <div className="flex items-center gap-1 p-1 bg-black/60 backdrop-blur-md rounded-full border border-white/20 shadow-lg">
-                            <button
-                                type="button"
-                                onClick={() => setScanMode('all')}
-                                className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
-                                    scanMode === 'all'
-                                        ? 'bg-[#D84040] text-white shadow-xs'
-                                        : 'text-white/70 hover:text-white'
-                                }`}
-                            >
-                                Semua QR
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setScanMode('category')}
-                                className={`px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                                    scanMode === 'category'
-                                        ? 'bg-[#D84040] text-white shadow-xs'
-                                        : 'text-white/70 hover:text-white'
-                                }`}
-                            >
-                                <Boxes size={13} />
-                                <span>Per Kategori</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setScanMode('unit')}
-                                className={`px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                                    scanMode === 'unit'
-                                        ? 'bg-[#D84040] text-white shadow-xs'
-                                        : 'text-white/70 hover:text-white'
-                                }`}
-                            >
-                                <Wrench size={13} />
-                                <span>Per Unit Alat</span>
-                            </button>
-                        </div>
-                    </div>
-                )}
-
-                {/* Center Scan Area with 4 Red Corner Borders & Animated Laser (matching scan_screen.dart) */}
+                {/* Center Scan Area with 4 Red Corner Borders & Animated Laser */}
                 {cameraActive && (
                     <div className="relative z-10 flex flex-col items-center">
                         <div
@@ -569,32 +601,23 @@ export default function MobileScanner({
                         </div>
 
                         {/* Instruction Pill */}
-                        <div className="mt-[28px] px-[16px] py-[8px] bg-black/70 backdrop-blur-md border border-white/10 rounded-full text-white text-[12px] font-medium text-center max-w-[320px]">
-                            {scanMode === 'category'
-                                ? 'Arahkan kamera ke stiker QR Kategori pada rak workshop'
-                                : scanMode === 'unit'
-                                ? 'Arahkan kamera ke stiker QR unit pada fisik alat'
-                                : 'Arahkan kamera ke QR Kategori (Rak) atau QR Unit (Alat)'}
+                        <div className="mt-[28px] px-[18px] py-[9px] bg-black/70 backdrop-blur-md border border-white/10 rounded-full text-white text-[12.5px] font-semibold text-center max-w-[320px]">
+                            Arahkan kamera ke QR Code
                         </div>
-
-                        {/* Quick Category Chips under viewfinder */}
-                        {categories.length > 0 && !scannedUnit && !scannedCategory && (
-                            <div className="mt-3 flex items-center gap-1.5 overflow-x-auto max-w-[340px] px-2 py-1 no-scrollbar">
-                                {categories.map((kat) => (
-                                    <button
-                                        key={kat.id}
-                                        type="button"
-                                        onClick={() => handleLookup(kat.qr_code || `/scan/kategori/${kat.id}`)}
-                                        className="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/30 backdrop-blur-md border border-white/20 text-white text-[11px] font-bold flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
-                                    >
-                                        <Boxes size={11} className="text-amber-300" />
-                                        <span>{kat.nama_kategori}</span>
-                                    </button>
-                                ))}
-                            </div>
-                        )}
                     </div>
                 )}
+
+                {/* Bottom Action: Upload QR Photo from File / Gallery */}
+                <div className="absolute bottom-6 inset-x-5 z-20 flex items-center justify-center">
+                    <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="px-5 py-2.5 bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 rounded-full text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                        <ImageIcon size={15} />
+                        <span>Galeri QR</span>
+                    </button>
+                </div>
 
                 {/* Error Toast inside Scanner */}
                 {scanError && !showManualSheet && (
@@ -612,33 +635,6 @@ export default function MobileScanner({
                         </button>
                     </div>
                 )}
-
-                {/* Bottom Controls: Input Manual / Galeri */}
-                <div className="absolute bottom-5 left-0 right-0 z-20 px-6 flex items-center justify-center gap-2.5">
-                    <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={handleImageUpload}
-                        className="hidden"
-                    />
-                    <button
-                        type="button"
-                        onClick={() => setShowManualSheet(true)}
-                        className="px-4 py-2.5 bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 rounded-full text-white text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer shadow-lg"
-                    >
-                        <Keyboard size={15} />
-                        <span>Kode Manual / Kategori</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="px-4 py-2.5 bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 rounded-full text-white text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer shadow-lg"
-                    >
-                        <ImageIcon size={15} />
-                        <span>Galeri QR</span>
-                    </button>
-                </div>
 
                 {/* Loading Overlay */}
                 {loading && (
@@ -779,7 +775,7 @@ export default function MobileScanner({
                     <div
                         onClick={(e) => e.stopPropagation()}
                         style={{ paddingBottom: 'max(28px, env(safe-area-inset-bottom, 28px))' }}
-                        className="w-full max-w-[480px] bg-white rounded-t-[24px] p-[24px] shadow-2xl animate-in slide-in-from-bottom duration-200 relative z-10"
+                        className="w-full max-w-[480px] bg-white rounded-t-[24px] p-[24px] shadow-2xl max-h-[88vh] overflow-y-auto animate-in slide-in-from-bottom duration-200 relative z-10"
                     >
                         <div className="w-[40px] h-[4px] bg-[#E0E0E0] rounded-full mx-auto mb-[16px]" />
 
@@ -800,13 +796,10 @@ export default function MobileScanner({
                             </button>
                         </div>
 
-                        {/* Interactive Clickable Category Info Card */}
-                        <Link
-                            href={`/user/katalog?kategori_id=${scannedCategory.id}&mode=category_list`}
-                            className="w-full flex items-center gap-3.5 mb-4 p-3.5 rounded-2xl bg-[#F8F9FA] hover:bg-red-50/40 active:scale-[0.99] border border-[#E0E0E0] hover:border-[#D84040] transition-all cursor-pointer group touch-manipulation block text-left"
-                        >
-                            <div className="w-13 h-13 rounded-2xl bg-red-100 text-[#D84040] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                                <Boxes size={28} />
+                        {/* Category Info Card */}
+                        <div className="w-full flex items-center gap-3.5 mb-3.5 p-3.5 rounded-2xl bg-[#F8F9FA] border border-[#E0E0E0] text-left">
+                            <div className="w-12 h-12 rounded-2xl bg-red-100 text-[#D84040] flex items-center justify-center shrink-0">
+                                <Boxes size={26} />
                             </div>
                             <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2">
@@ -817,24 +810,85 @@ export default function MobileScanner({
                                         {scannedCategory.qr_code}
                                     </span>
                                 </div>
-                                <h3 className="text-[18px] font-extrabold text-[#1D1616] truncate mt-1 group-hover:text-[#D84040] transition-colors">
+                                <h3 className="text-[17px] font-extrabold text-[#1D1616] truncate mt-1">
                                     {scannedCategory.nama_kategori}
                                 </h3>
                                 <p className="text-[12px] text-[#6B7280] mt-0.5">
                                     {scannedCategory.total_barang ?? 0} Jenis Peralatan • {scannedCategory.tersedia ?? scannedCategory.total_unit ?? 0} Unit Tersedia
                                 </p>
                             </div>
-                            <ChevronRight size={18} className="text-[#9CA3AF] group-hover:text-[#D84040] shrink-0" />
-                        </Link>
+                        </div>
+
+                        {/* Direct Selectable Barang List inside Category */}
+                        {Array.isArray(scannedCategory.barangs) && scannedCategory.barangs.length > 0 && (
+                            <div className="mb-3.5">
+                                <p className="text-xs font-bold text-[#1D1616] mb-2">
+                                    Pilih Barang untuk Dipinjam:
+                                </p>
+                                <div className="space-y-2 max-h-[260px] overflow-y-auto pr-0.5">
+                                    {scannedCategory.barangs.map((b) => {
+                                        const canBorrow = b.is_habis_pakai
+                                            ? (b.stok_saat_ini ?? 0) > 0
+                                            : (b.tersedia ?? 0) > 0;
+                                        return (
+                                            <button
+                                                key={b.id}
+                                                type="button"
+                                                disabled={!canBorrow}
+                                                onClick={() => handleSelectBarangFromCategory(b)}
+                                                className={`w-full p-2.5 rounded-xl border flex items-center justify-between gap-3 text-left transition-all ${
+                                                    canBorrow
+                                                        ? 'bg-white border-[#E2E8F0] hover:border-[#D84040] hover:bg-rose-50/30 active:scale-[0.99] cursor-pointer'
+                                                        : 'bg-[#F8FAFC] border-[#E2E8F0] opacity-60 cursor-not-allowed'
+                                                }`}
+                                            >
+                                                <div className="flex items-center gap-2.5 min-w-0">
+                                                    <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center overflow-hidden shrink-0">
+                                                        {b.gambar_url ? (
+                                                            <img
+                                                                src={b.gambar_url}
+                                                                alt={b.nama_barang}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                        ) : (
+                                                            <Wrench size={18} className="text-[#D84040]" />
+                                                        )}
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <p className="text-xs font-extrabold text-[#0F172A] truncate">
+                                                            {b.nama_barang}
+                                                        </p>
+                                                        <span className="text-[11px] font-semibold text-[#64748B]">
+                                                            {b.is_habis_pakai
+                                                                ? `Stok: ${b.stok_saat_ini} ${b.satuan || 'pcs'}`
+                                                                : `${b.tersedia} dari ${b.total_unit} Unit Tersedia`}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                                <span
+                                                    className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold shrink-0 ${
+                                                        canBorrow
+                                                            ? 'bg-[#D84040] text-white'
+                                                            : 'bg-slate-200 text-slate-500'
+                                                    }`}
+                                                >
+                                                    {canBorrow ? 'Pilih' : 'Habis'}
+                                                </span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
 
                         <div className="space-y-2 pt-1">
-                            {/* Primary Navigation Link Button */}
+                            {/* Navigation Link to Full Category Catalog */}
                             <Link
                                 href={`/user/katalog?kategori_id=${scannedCategory.id}&mode=category_list`}
-                                className="w-full py-3.5 bg-[#D84040] hover:bg-[#8E1616] active:bg-[#701010] active:scale-[0.98] text-white text-xs font-bold rounded-[12px] flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md shadow-red-500/20 touch-manipulation select-none"
+                                className="w-full py-3 bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#0F172A] text-xs font-bold rounded-[12px] flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none"
                             >
-                                <span>Lihat Daftar Alat ({scannedCategory.total_barang ?? 0} Barang)</span>
-                                <ChevronRight size={16} />
+                                <span>Buka Katalog {scannedCategory.nama_kategori} ({scannedCategory.total_barang ?? 0} Barang)</span>
+                                <ChevronRight size={15} />
                             </Link>
 
                             <button
@@ -942,6 +996,39 @@ export default function MobileScanner({
                                     </div>
                                 )}
 
+                                {/* Unit Selector when opened from Category QR with multiple available units */}
+                                {Array.isArray(scannedUnit.available_units) && scannedUnit.available_units.length > 1 && (
+                                    <div>
+                                        <label className="block text-xs font-bold text-[#1D1616] mb-1">
+                                            Pilih Unit Fisik Tersedia ({scannedUnit.available_units.length} Unit)
+                                        </label>
+                                        <CustomSelect
+                                            value={scannedUnit.id}
+                                            onChange={(e) => {
+                                                const picked = scannedUnit.available_units.find(
+                                                    (u) => Number(u.id) === Number(e.target.value)
+                                                );
+                                                if (picked) {
+                                                    setScannedUnit((prev) => ({
+                                                        ...prev,
+                                                        id: picked.id,
+                                                        kode_unit: picked.kode_unit,
+                                                        nomor_seri: picked.nomor_seri,
+                                                    }));
+                                                    setBorrowData('barang_unit_id', picked.id);
+                                                }
+                                            }}
+                                            className="w-full px-3.5 py-2.5 bg-[#F8F9FA] border border-[#E0E0E0] rounded-[12px] text-xs font-bold text-[#1D1616] cursor-pointer"
+                                        >
+                                            {scannedUnit.available_units.map((u) => (
+                                                <option key={u.id} value={u.id}>
+                                                    {u.kode_unit}
+                                                </option>
+                                            ))}
+                                        </CustomSelect>
+                                    </div>
+                                )}
+
                                 <div>
                                     <label className="block text-xs font-bold text-[#1D1616] mb-1.5">
                                         Durasi Peminjaman
@@ -969,6 +1056,38 @@ export default function MobileScanner({
                                             </button>
                                         ))}
                                     </div>
+
+                                    {/* Custom Duration Input Box + Jam/Hari Dropdown */}
+                                    <div className="mt-2 flex items-center gap-2">
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            value={customDurationValue}
+                                            onChange={(e) =>
+                                                handleCustomDurationChange(e.target.value, customDurationUnit)
+                                            }
+                                            placeholder="Isi durasi custom..."
+                                            className={`flex-1 px-3.5 py-2 rounded-[10px] text-xs font-semibold border transition-colors focus:outline-none ${
+                                                borrowDurationPreset === 'custom'
+                                                    ? 'bg-white border-[#D84040] text-[#1D1616] ring-1 ring-[#D84040]'
+                                                    : 'bg-[#F8F9FA] border-[#E0E0E0] text-[#1D1616] focus:border-[#D84040]'
+                                            }`}
+                                        />
+                                        <CustomSelect
+                                            value={customDurationUnit}
+                                            onChange={(e) =>
+                                                handleCustomDurationChange(customDurationValue, e.target.value)
+                                            }
+                                            className={`min-w-[100px] px-3 py-2 rounded-[10px] text-xs font-bold border transition-colors cursor-pointer ${
+                                                borrowDurationPreset === 'custom'
+                                                    ? 'bg-[#FEF2F2] border-[#D84040] text-[#D84040]'
+                                                    : 'bg-[#F8F9FA] border-[#E0E0E0] text-[#1D1616]'
+                                            }`}
+                                        >
+                                            <option value="jam">Jam</option>
+                                            <option value="hari">Hari</option>
+                                        </CustomSelect>
+                                    </div>
                                 </div>
 
                                 <div>
@@ -980,7 +1099,7 @@ export default function MobileScanner({
                                         value={borrowData.keperluan}
                                         onChange={(e) => setBorrowData('keperluan', e.target.value)}
                                         required
-                                        className="w-full px-3.5 py-2.5 bg-[#F8F9FA] border border-[#E0E0E0] rounded-[12px] text-xs text-[#1D1616]"
+                                        className="w-full px-3.5 py-2.5 bg-[#F8F9FA] border border-[#E0E0E0] rounded-[12px] text-xs text-[#1D1616] focus:outline-none focus:border-[#D84040]"
                                     />
                                 </div>
 
