@@ -5,8 +5,29 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title inertia>{{ config('app.name', 'WAMS') }}</title>
-        <link rel="icon" type="image/png" href="/images/wams_logo.png">
+        <title inertia>Workshop Asset Management System (WAMS)</title>
+        <meta name="description" content="Sistem Manajemen Aset Workshop berbasis Web dan Mobile menggunakan QR Code untuk pencatatan peminjaman dan pengembalian barang.">
+        <link rel="canonical" href="{{ url()->current() }}">
+        <link rel="icon" type="image/png" href="{{ asset('images/wams_logo.png') }}">
+
+        <!-- Open Graph / Social Preview -->
+        <meta property="og:type" content="website">
+        <meta property="og:site_name" content="WAMS - Workshop Asset Management System">
+        <meta property="og:title" content="Workshop Asset Management System (WAMS)">
+        <meta property="og:description" content="Sistem Manajemen Aset Workshop berbasis Web dan Mobile menggunakan QR Code untuk pencatatan peminjaman dan pengembalian barang.">
+        <meta property="og:url" content="{{ url()->current() }}">
+        <meta property="og:image" content="{{ asset('images/wams_logo.png') }}">
+
+        <!-- Google Site Name Structured Data -->
+        <script type="application/ld+json">
+        {
+            "@@context": "https://schema.org",
+            "@@type": "WebSite",
+            "name": "WAMS - Workshop Asset Management System",
+            "alternateName": "WAMS",
+            "url": "{{ rtrim(config('app.url', 'https://wams.web.id'), '/') }}/"
+        }
+        </script>
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.googleapis.com">
