@@ -14,7 +14,6 @@ import {
     ShieldCheck,
     Calendar,
     ChevronRight,
-    MoreHorizontal,
     ShieldAlert,
     AlertTriangle
 } from 'lucide-react';
@@ -296,9 +295,6 @@ export default function Dashboard({
                                 Terdata dalam logbook
                             </p>
                         </div>
-                        <div className="absolute top-3.5 right-3.5 text-gray-300">
-                            <MoreHorizontal size={16} />
-                        </div>
                     </div>
 
                     {/* Card 2: Total jumlah unit yang tersedia */}
@@ -321,9 +317,6 @@ export default function Dashboard({
                                 Siap di workshop
                             </p>
                         </div>
-                        <div className="absolute top-3.5 right-3.5 text-gray-300">
-                            <MoreHorizontal size={16} />
-                        </div>
                     </div>
 
                     {/* Card 3: Jumlah total barang */}
@@ -345,9 +338,6 @@ export default function Dashboard({
                                 <Package size={11} />
                                 {s.total_kategori} kategori
                             </p>
-                        </div>
-                        <div className="absolute top-3.5 right-3.5 text-gray-300">
-                            <MoreHorizontal size={16} />
                         </div>
                     </div>
 
@@ -372,9 +362,6 @@ export default function Dashboard({
                                 <ShieldCheck size={11} />
                                 Kondisi layak pakai
                             </p>
-                        </div>
-                        <div className="absolute top-3.5 right-3.5 text-gray-300">
-                            <MoreHorizontal size={16} />
                         </div>
                     </div>
                 </div>

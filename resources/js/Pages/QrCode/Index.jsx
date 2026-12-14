@@ -233,7 +233,7 @@ export default function QrCodeIndex({ categories = [], units = [] }) {
 
         img.onload = () => {
             const width = 540;
-            const height = 670;
+            const height = 596;
             canvas.width = width;
             canvas.height = height;
 
@@ -280,22 +280,10 @@ export default function QrCodeIndex({ categories = [], units = [] }) {
             ctx.fillText('WAMS', width / 2, bannerH / 2);
             ctx.textBaseline = 'alphabetic';
 
-            // 3. ID Badge
-            const idText = `KATEGORI ID #${kat.id}`;
-            ctx.fillStyle = '#1D1616';
-            drawRoundedRect(ctx, width / 2 - 90, 88, 180, 38, 8);
-            ctx.fill();
-            ctx.fillStyle = '#FFFFFF';
-            ctx.font = 'bold 16px "SF Mono", "Courier New", monospace';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(idText, width / 2, 88 + 19);
-            ctx.textBaseline = 'alphabetic';
-
-            // 4. QR Card
+            // 3. QR Card
             const qrCardSize = 380;
             const qrCardX = (width - qrCardSize) / 2;
-            const qrCardY = 142;
+            const qrCardY = 98;
             ctx.fillStyle = '#F8FAFC';
             drawRoundedRect(ctx, qrCardX, qrCardY, qrCardSize, qrCardSize, 16);
             ctx.fill();
@@ -308,9 +296,9 @@ export default function QrCodeIndex({ categories = [], units = [] }) {
             const qrY = qrCardY + (qrCardSize - qrSize) / 2;
             ctx.drawImage(img, qrX, qrY, qrSize, qrSize);
 
-            // 5. Nama Kategori (Auto-scaled)
+            // 4. Nama Kategori (Auto-scaled)
             const namaKat = kat.nama_kategori || 'Kategori';
-            let katFontSize = 26;
+            let katFontSize = 28;
             ctx.font = `900 ${katFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
             while (ctx.measureText(namaKat).width > width - 60 && katFontSize > 15) {
                 katFontSize -= 1;
@@ -318,35 +306,14 @@ export default function QrCodeIndex({ categories = [], units = [] }) {
             }
             ctx.fillStyle = '#1D1616';
             ctx.textAlign = 'center';
-            ctx.fillText(namaKat, width / 2, 558);
+            ctx.fillText(namaKat, width / 2, 524);
 
-            // 6. Info Count Pill
-            const infoText = `${kat.total_barang} Model Barang • ${kat.total_unit} Unit`;
-            ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-            const infoMetrics = ctx.measureText(infoText);
-            const infoPillW = infoMetrics.width + 24;
-            const infoPillX = (width - infoPillW) / 2;
-            const infoPillY = 576;
-            const infoPillH = 25;
-
-            ctx.fillStyle = '#F1F5F9';
-            drawRoundedRect(ctx, infoPillX, infoPillY, infoPillW, infoPillH, 6);
-            ctx.fill();
-            ctx.strokeStyle = '#CBD5E1';
-            ctx.lineWidth = 1;
-            ctx.stroke();
-
-            ctx.fillStyle = '#475569';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(infoText, width / 2, infoPillY + (infoPillH / 2));
-            ctx.textBaseline = 'alphabetic';
-
-            // 7. Footer Watermark
+            // 5. Footer Watermark
             ctx.fillStyle = '#94A3B8';
             ctx.font = 'bold 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText('WAMS • WORKSHOP ASSET MANAGEMENT SYSTEM', width / 2, 636);
+            ctx.fillText('WAMS • WORKSHOP ASSET MANAGEMENT SYSTEM', width / 2, 562);
             ctx.textBaseline = 'alphabetic';
 
             ctx.restore();
