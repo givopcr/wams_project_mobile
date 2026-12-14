@@ -9,6 +9,12 @@
         <meta name="description" content="Sistem Manajemen Aset Workshop berbasis Web dan Mobile menggunakan QR Code untuk pencatatan peminjaman dan pengembalian barang.">
         <link rel="canonical" href="{{ url()->current() }}">
         <link rel="icon" type="image/png" href="{{ asset('images/wams_logo.png') }}">
+        <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}">
+        <link rel="manifest" href="{{ asset('manifest.json') }}">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-title" content="WAMS">
+        <meta name="apple-mobile-web-app-status-bar-style" content="default">
+        <meta name="theme-color" content="#D84040">
 
         <!-- Open Graph / Social Preview -->
         <meta property="og:type" content="website">
