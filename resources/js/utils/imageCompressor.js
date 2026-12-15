@@ -173,7 +173,7 @@ export function drawWatermarkOnCanvas(ctx, width, height, stamp = {}) {
     const dateFontSize = Math.max(14, Math.round(timeFontSize * 0.36));
     const locFontSize = Math.max(13, Math.round(timeFontSize * 0.28));
     const metaFontSize = Math.max(11, Math.round(timeFontSize * 0.22));
-    const logoHeight = Math.max(24, Math.round(timeFontSize * 0.56));
+    const logoHeight = Math.max(30, Math.round(timeFontSize * 0.68));
     const dividerWidth = Math.max(3, Math.round(timeFontSize * 0.055));
     const dividerGap = Math.max(10, Math.round(timeFontSize * 0.22));
 
@@ -215,8 +215,10 @@ export function drawWatermarkOnCanvas(ctx, width, height, stamp = {}) {
     let logoRightX = padX;
     if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
         const logoWidth = Math.round((logoImg.naturalWidth / logoImg.naturalHeight) * logoHeight);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(logoImg, padX, cursorY, logoWidth, logoHeight);
-        logoRightX = padX + logoWidth + Math.round(dividerGap * 0.9);
+        logoRightX = padX + logoWidth + Math.round(dividerGap * 0.85);
     } else {
         ctx.font = `800 ${Math.round(logoHeight * 0.72)}px ${sansFont}`;
         ctx.fillStyle = '#FFFFFF';

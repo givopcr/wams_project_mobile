@@ -396,7 +396,7 @@ export default function CameraStampModal({
                                         <img
                                             src="/images/brin_logo_stamp.png"
                                             alt="BRIN"
-                                            className="h-7 w-auto object-contain"
+                                            className="h-8 w-auto object-contain"
                                         />
                                         <span className={`px-2 py-0.5 rounded text-[9px] font-extrabold tracking-wider uppercase text-white ${badgeColor}`}>
                                             {isReturn ? 'PENGEMBALIAN' : 'PEMINJAMAN'}

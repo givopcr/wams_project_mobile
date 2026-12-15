@@ -56,7 +56,8 @@ export default function MobileScanner({
 
     const calculateDeadline = (minutes) => {
         const d = new Date(Date.now() + minutes * 60 * 1000);
-        return d.toISOString().slice(0, 16);
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
     };
 
     const {

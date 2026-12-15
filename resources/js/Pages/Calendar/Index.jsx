@@ -48,12 +48,17 @@ export default function CalendarIndex({
     // Create Modal State
     const [createModalOpen, setCreateModalOpen] = useState(false);
 
+    const formatLocalDateTime = (d) => {
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
+
     // Form for scheduling a new loan
     const { data, setData, post, processing, reset, errors } = useForm({
         user_id: users.length > 0 ? users[0].id : '',
         barang_unit_id: availableUnits.length > 0 ? availableUnits[0].id : '',
-        tanggal_pinjam: new Date().toISOString().slice(0, 16),
-        batas_kembali: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
+        tanggal_pinjam: formatLocalDateTime(new Date()),
+        batas_kembali: formatLocalDateTime(new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)),
     });
 
     // Real-Time Live Clock Ticker & Periodic Data Refresh

@@ -128,6 +128,7 @@ export default function MobileRiwayat({
     const [activeLog, setActiveLog] = useState(null);
     const [viewMode, setViewMode] = useState('list');
     const [showCancelDialog, setShowCancelDialog] = useState(false);
+    const [lightboxPhoto, setLightboxPhoto] = useState(null); // { url, title }
 
     // Return form state
     const [selectedKondisi, setSelectedKondisi] = useState('baik'); // 'baik' | 'rusak'
@@ -566,18 +567,22 @@ export default function MobileRiwayat({
                                         <p className="text-[11px] font-semibold text-[#8C93A0] mb-[6px]">
                                             Sebelum Dipinjam
                                         </p>
-                                        <a
-                                            href={activeLog.foto_pinjam_url}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="block h-[110px] rounded-[10px] overflow-hidden border border-[#E0E0E0]"
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setLightboxPhoto({
+                                                    url: activeLog.foto_pinjam_url,
+                                                    title: 'Foto Sebelum Dipinjam',
+                                                })
+                                            }
+                                            className="block w-full h-[110px] rounded-[10px] overflow-hidden border border-[#E0E0E0] cursor-pointer active:scale-[0.98] transition-transform"
                                         >
                                             <img
                                                 src={activeLog.foto_pinjam_url}
                                                 alt="Foto Sebelum Dipinjam"
                                                 className="w-full h-full object-cover"
                                             />
-                                        </a>
+                                        </button>
                                     </div>
                                 )}
                                 {activeLog.foto_kembali_url && (
@@ -585,18 +590,22 @@ export default function MobileRiwayat({
                                         <p className="text-[11px] font-semibold text-[#8C93A0] mb-[6px]">
                                             Saat Dikembalikan
                                         </p>
-                                        <a
-                                            href={activeLog.foto_kembali_url}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="block h-[110px] rounded-[10px] overflow-hidden border border-[#E0E0E0]"
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setLightboxPhoto({
+                                                    url: activeLog.foto_kembali_url,
+                                                    title: 'Foto Saat Dikembalikan',
+                                                })
+                                            }
+                                            className="block w-full h-[110px] rounded-[10px] overflow-hidden border border-[#E0E0E0] cursor-pointer active:scale-[0.98] transition-transform"
                                         >
                                             <img
                                                 src={activeLog.foto_kembali_url}
                                                 alt="Foto Saat Dikembalikan"
                                                 className="w-full h-full object-cover"
                                             />
-                                        </a>
+                                        </button>
                                     </div>
                                 )}
                             </div>
@@ -630,6 +639,37 @@ export default function MobileRiwayat({
                         </div>
                     )}
                 </div>
+
+                {/* Fullscreen Dark Photo Lightbox Modal */}
+                {lightboxPhoto && (
+                    <div
+                        onClick={() => setLightboxPhoto(null)}
+                        className="fixed inset-0 z-[10050] h-[100dvh] bg-black/95 flex flex-col animate-in fade-in duration-150"
+                    >
+                        <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="flex items-center justify-between px-4 py-3.5 bg-black/80 border-b border-white/10 text-white shrink-0"
+                        >
+                            <span className="text-sm font-bold truncate">{lightboxPhoto.title}</span>
+                            <button
+                                type="button"
+                                onClick={() => setLightboxPhoto(null)}
+                                className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors cursor-pointer"
+                                title="Tutup"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+                        <div className="flex-1 flex items-center justify-center p-4 overflow-hidden">
+                            <img
+                                src={lightboxPhoto.url}
+                                alt={lightboxPhoto.title}
+                                onClick={(e) => e.stopPropagation()}
+                                className="max-w-full max-h-full object-contain rounded-xl shadow-2xl"
+                            />
+                        </div>
+                    </div>
+                )}
 
                 {/* Cancel Confirmation Dialog */}
                 {showCancelDialog && (

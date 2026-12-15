@@ -50,10 +50,13 @@ export default function LogbookIndex({ logs, filters = {}, statusCounts = {} }) 
 
     const openApproveModal = (log) => {
         setSelectedLog(log);
-        // Default batas kembali 3 hari ke depan
+        // Default batas kembali 3 hari ke depan (waktu lokal)
         const defaultDate = new Date();
         defaultDate.setDate(defaultDate.getDate() + 3);
-        setBatasKembali(defaultDate.toISOString().slice(0, 16));
+        const pad = (n) => String(n).padStart(2, '0');
+        setBatasKembali(
+            `${defaultDate.getFullYear()}-${pad(defaultDate.getMonth() + 1)}-${pad(defaultDate.getDate())}T${pad(defaultDate.getHours())}:${pad(defaultDate.getMinutes())}`
+        );
         setApproveModalOpen(true);
     };
 

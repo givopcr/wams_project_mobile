@@ -42,8 +42,12 @@ export default function MobileDetailBarang({ barang }) {
     const [selectedUnitIds, setSelectedUnitIds] = useState([]);
 
     // Step 3: Form Peminjaman state
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const defaultReturnIso = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const formatLocalDate = (d) => {
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    };
+    const todayIso = formatLocalDate(new Date());
+    const defaultReturnIso = formatLocalDate(new Date(Date.now() + 3 * 24 * 60 * 60 * 1000));
     const [tanggalPinjam, setTanggalPinjam] = useState(todayIso);
     const [tanggalKembali, setTanggalKembali] = useState(defaultReturnIso);
     const [keperluan, setKeperluan] = useState('');
