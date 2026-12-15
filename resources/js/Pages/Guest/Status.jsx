@@ -16,7 +16,7 @@ import {
     X,
     Check
 } from 'lucide-react';
-import { compressImageFile } from '@/utils/imageCompressor';
+import CameraStampModal from '@/components/CameraStampModal';
 
 export default function GuestStatus({ unit, logbook }) {
     const [timeLeft, setTimeLeft] = useState('');
@@ -27,21 +27,10 @@ export default function GuestStatus({ unit, logbook }) {
     const [kondisi, setKondisi] = useState('baik');
     const [catatan, setCatatan] = useState('');
     const [fotoKondisi, setFotoKondisi] = useState(null);
+    const [showCameraModal, setShowCameraModal] = useState(false);
     const [returning, setReturning] = useState(false);
     const [returnError, setReturnError] = useState(null);
     const [returnSuccess, setReturnSuccess] = useState(false);
-
-    const handleFotoKondisiChange = async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        try {
-            const compressed = await compressImageFile(file);
-            setFotoKondisi(compressed);
-            setReturnError(null);
-        } catch {
-            setReturnError('Gagal memproses foto kondisi barang.');
-        }
-    };
 
     // Countdown Timer calculation
     useEffect(() => {
@@ -354,20 +343,14 @@ export default function GuestStatus({ unit, logbook }) {
                                 <label className="block text-xs font-bold text-[#1D1616] mb-1.5">
                                     Foto Barang Dikembalikan <span className="text-[#D84040]">* (Wajib)</span>
                                 </label>
-                                <label
+                                <div
+                                    onClick={() => setShowCameraModal(true)}
                                     className={`w-full h-32 bg-white rounded-xl border flex flex-col items-center justify-center cursor-pointer overflow-hidden relative transition-colors ${
                                         fotoKondisi
                                             ? 'border-emerald-500'
                                             : 'border-dashed border-[#D84040]/60 hover:border-[#D84040]'
                                     }`}
                                 >
-                                    <input
-                                        type="file"
-                                        accept="image/*"
-                                        capture="environment"
-                                        onChange={handleFotoKondisiChange}
-                                        className="hidden"
-                                    />
                                     {fotoKondisi ? (
                                         <>
                                             <img
@@ -378,7 +361,7 @@ export default function GuestStatus({ unit, logbook }) {
                                             <button
                                                 type="button"
                                                 onClick={(e) => {
-                                                    e.preventDefault();
+                                                    e.stopPropagation();
                                                     setFotoKondisi(null);
                                                 }}
                                                 className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center cursor-pointer"
@@ -390,14 +373,25 @@ export default function GuestStatus({ unit, logbook }) {
                                         <>
                                             <Camera size={24} className="text-[#D84040]" />
                                             <span className="mt-1 text-xs font-bold text-[#1D1616]">
-                                                Ketuk untuk ambil foto barang dikembalikan
+                                                Ketuk untuk buka kamera & ambil foto bukti
                                             </span>
                                             <span className="text-[10px] text-[#6B7280]">
-                                                Wajib diisi dan tidak boleh dilewati
+                                                Otomatis menambahkan stamp waktu & lokasi
                                             </span>
                                         </>
                                     )}
-                                </label>
+                                </div>
+                                <CameraStampModal
+                                    isOpen={showCameraModal}
+                                    onClose={() => setShowCameraModal(false)}
+                                    mode="kembali"
+                                    unitLabel={`${unit?.kode_unit || ''}${unit?.barang?.nama_barang ? ` (${unit.barang.nama_barang})` : ''}`}
+                                    userName={logbook?.guest_nama || logbook?.peminjam || 'Guest'}
+                                    onCapture={(dataUrl) => {
+                                        setFotoKondisi(dataUrl);
+                                        setReturnError(null);
+                                    }}
+                                />
                             </div>
 
                             {/* Action Buttons */}

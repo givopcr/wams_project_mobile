@@ -19,7 +19,7 @@ import {
     Camera,
     X
 } from 'lucide-react';
-import { compressImageFile } from '@/utils/imageCompressor';
+import CameraStampModal from '@/components/CameraStampModal';
 
 export default function GuestBorrow({
     unit,
@@ -38,18 +38,7 @@ export default function GuestBorrow({
     const [customJam, setCustomJam] = useState(5);
     const [keperluan, setKeperluan] = useState('');
     const [fotoPinjam, setFotoPinjam] = useState(null);
-
-    const handleFotoPinjamChange = async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        try {
-            const compressed = await compressImageFile(file);
-            setFotoPinjam(compressed);
-            setError(null);
-        } catch {
-            setError('Gagal memproses foto barang.');
-        }
-    };
+    const [showCameraModal, setShowCameraModal] = useState(false);
 
     // UI & Submission States
     const [loading, setLoading] = useState(false);
@@ -526,20 +515,14 @@ export default function GuestBorrow({
                         <label className="block text-xs font-bold text-[#1D1616] mb-1.5">
                             Foto Barang Sebelum Dipinjam <span className="text-[#D84040]">* (Wajib)</span>
                         </label>
-                        <label
+                        <div
+                            onClick={() => setShowCameraModal(true)}
                             className={`w-full h-36 bg-white rounded-xl border flex flex-col items-center justify-center cursor-pointer overflow-hidden relative transition-colors ${
                                 fotoPinjam
                                     ? 'border-emerald-500'
                                     : 'border-dashed border-[#D84040]/60 hover:border-[#D84040]'
                             }`}
                         >
-                            <input
-                                type="file"
-                                accept="image/*"
-                                capture="environment"
-                                onChange={handleFotoPinjamChange}
-                                className="hidden"
-                            />
                             {fotoPinjam ? (
                                 <>
                                     <img
@@ -550,7 +533,7 @@ export default function GuestBorrow({
                                     <button
                                         type="button"
                                         onClick={(e) => {
-                                            e.preventDefault();
+                                            e.stopPropagation();
                                             setFotoPinjam(null);
                                         }}
                                         className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center cursor-pointer"
@@ -562,14 +545,25 @@ export default function GuestBorrow({
                                 <>
                                     <Camera size={28} className="text-[#D84040]" />
                                     <span className="mt-1.5 text-xs font-bold text-[#1D1616]">
-                                        Ketuk untuk ambil foto barang sebelum dipinjam
+                                        Ketuk untuk buka kamera & ambil foto bukti
                                     </span>
                                     <span className="text-[10px] text-[#6B7280] mt-0.5">
-                                        Wajib diisi dan tidak boleh dilewati
+                                        Otomatis menambahkan stamp waktu & lokasi
                                     </span>
                                 </>
                             )}
-                        </label>
+                        </div>
+                        <CameraStampModal
+                            isOpen={showCameraModal}
+                            onClose={() => setShowCameraModal(false)}
+                            mode="pinjam"
+                            unitLabel={`${unit?.kode_unit || ''}${barang?.nama_barang ? ` (${barang.nama_barang})` : ''}`}
+                            userName={nama || 'Guest'}
+                            onCapture={(dataUrl) => {
+                                setFotoPinjam(dataUrl);
+                                setError(null);
+                            }}
+                        />
                     </div>
 
                     {/* Alasan / Keperluan (Opsional) */}

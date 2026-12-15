@@ -37,5 +37,18 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response, \Throwable $exception, \Illuminate\Http\Request $request) {
+            if ($response->getStatusCode() === 419 && ! $request->expectsJson()) {
+                $message = 'Sesi halaman telah kedaluwarsa. Halaman diperbarui otomatis, silakan coba lagi.';
+                $request->session()->flash('error', $message);
+
+                if ($request->header('X-Inertia')) {
+                    return \Inertia\Inertia::location($request->headers->get('referer') ?: route('login'));
+                }
+
+                return redirect()->back()->with('error', $message);
+            }
+
+            return $response;
+        });
     })->create();

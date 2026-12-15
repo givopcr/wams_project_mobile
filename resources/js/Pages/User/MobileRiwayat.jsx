@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import UserMobileLayout from '@/Layouts/UserMobileLayout';
 import {
     Wrench,
@@ -14,7 +14,7 @@ import {
     RefreshCw,
     History
 } from 'lucide-react';
-import { compressImageFile } from '@/utils/imageCompressor';
+import CameraStampModal from '@/components/CameraStampModal';
 
 // =============================================================================
 // COUNTDOWN BADGE (matching wams_mobile/lib/widgets/countdown_badge.dart)
@@ -134,6 +134,8 @@ export default function MobileRiwayat({
     const [catatanKembali, setCatatanKembali] = useState('');
     const [fotoPreview, setFotoPreview] = useState(null);
     const [returnError, setReturnError] = useState('');
+    const [showCameraModal, setShowCameraModal] = useState(false);
+    const authUserName = usePage().props?.auth?.user?.nama || '';
     const [isSubmittingReturn, setIsSubmittingReturn] = useState(false);
 
     const { post: postAction, processing } = useForm({});
@@ -264,18 +266,6 @@ export default function MobileRiwayat({
         );
     };
 
-    const handlePhotoChange = async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        try {
-            const compressed = await compressImageFile(file);
-            setFotoPreview(compressed);
-            setReturnError('');
-        } catch {
-            setReturnError('Gagal memproses foto kondisi barang.');
-        }
-    };
-
     // =========================================================================
     // SUB-SCREEN 3: FORM PENGEMBALIAN (form_pengembalian_screen.dart)
     // =========================================================================
@@ -379,20 +369,14 @@ export default function MobileRiwayat({
                         <label className="block text-[13px] font-semibold text-[#1D1616] mb-[8px]">
                             Foto Barang Dikembalikan <span className="text-[#D84040]">* (Wajib)</span>
                         </label>
-                        <label
+                        <div
+                            onClick={() => setShowCameraModal(true)}
                             className={`w-full h-[150px] bg-white rounded-[12px] border flex flex-col items-center justify-center cursor-pointer overflow-hidden relative transition-colors ${
                                 fotoPreview
                                     ? 'border-[#059669]'
                                     : 'border-dashed border-[#D84040]/60 hover:border-[#D84040]'
                             }`}
                         >
-                            <input
-                                type="file"
-                                accept="image/*"
-                                capture="environment"
-                                onChange={handlePhotoChange}
-                                className="hidden"
-                            />
                             {fotoPreview ? (
                                 <>
                                     <img
@@ -403,10 +387,10 @@ export default function MobileRiwayat({
                                     <button
                                         type="button"
                                         onClick={(e) => {
-                                            e.preventDefault();
+                                            e.stopPropagation();
                                             setFotoPreview(null);
                                         }}
-                                        className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center"
+                                        className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center cursor-pointer"
                                     >
                                         <X size={14} />
                                     </button>
@@ -415,14 +399,29 @@ export default function MobileRiwayat({
                                 <>
                                     <Camera size={32} className="text-[#D84040]" />
                                     <span className="mt-[8px] text-[13px] font-semibold text-[#1D1616]">
-                                        Ketuk untuk ambil foto barang dikembalikan
+                                        Ketuk untuk buka kamera & ambil foto bukti
                                     </span>
                                     <span className="mt-[2px] text-[11px] text-[#8C93A0]">
-                                        Wajib diisi dan tidak boleh dilewati
+                                        Otomatis menambahkan stamp waktu & lokasi
                                     </span>
                                 </>
                             )}
-                        </label>
+                        </div>
+                        <CameraStampModal
+                            isOpen={showCameraModal}
+                            onClose={() => setShowCameraModal(false)}
+                            mode="kembali"
+                            unitLabel={
+                                activeLog
+                                    ? `${activeLog.kode_unit || ''}${activeLog.nama_barang ? ` (${activeLog.nama_barang})` : ''}`
+                                    : ''
+                            }
+                            userName={authUserName}
+                            onCapture={(dataUrl) => {
+                                setFotoPreview(dataUrl);
+                                setReturnError('');
+                            }}
+                        />
                     </div>
 
                     {/* Submit Button */}

@@ -368,89 +368,89 @@ export default function Dashboard({
 
                 {/* 2. MIDDLE ROW: 3 CATEGORY CARDS (PERKAKAS, ELEKTRONIK, KOMPONEN) WITH DAILY LOAN GRAPHS */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                        {categoryCharts.map((cat, idx) => {
-                            const config = categoryConfig[cat.name] || {
-                                icon: Package,
-                                color: '#D84040',
-                                badgeBg: 'bg-rose-50',
-                                badgeBorder: 'border-rose-200',
-                                badgeText: 'text-[#D84040]',
-                                iconBg: 'bg-[#D84040]/10 text-[#D84040]',
-                                gradientId: `grad-cat-${idx}`,
-                            };
-                            const IconComponent = config.icon;
+                    {categoryCharts.map((cat, idx) => {
+                        const config = categoryConfig[cat.name] || {
+                            icon: Package,
+                            color: '#D84040',
+                            badgeBg: 'bg-rose-50',
+                            badgeBorder: 'border-rose-200',
+                            badgeText: 'text-[#D84040]',
+                            iconBg: 'bg-[#D84040]/10 text-[#D84040]',
+                            gradientId: `grad-cat-${idx}`,
+                        };
+                        const IconComponent = config.icon;
 
-                            return (
-                                <div
-                                    key={cat.id || idx}
-                                    className="bg-white rounded-2xl border border-[#E0E0E0] p-6 shadow-2xs flex flex-col justify-between hover:shadow-sm transition-all"
-                                >
-                                    {/* Card Header: Icon & Category Name */}
-                                    <div>
-                                        <div className="flex items-center justify-between gap-3">
-                                            <div className="flex items-center gap-3">
-                                                <div
-                                                    className={`w-11 h-11 rounded-xl flex items-center justify-center font-bold shrink-0 ${config.iconBg}`}
-                                                >
-                                                    <IconComponent size={20} />
-                                                </div>
-                                                <div>
-                                                    <h3 className="text-base font-extrabold text-[#1D1616] leading-tight">
-                                                        {cat.name}
-                                                    </h3>
-                                                    <p className="text-[11px] font-semibold text-[#6B7280] mt-0.5">
-                                                        {cat.total_unit} Unit • {cat.total_barang} Model
-                                                    </p>
-                                                </div>
-                                            </div>
-
-                                            <span
-                                                className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${config.badgeBg} ${config.badgeBorder} ${config.badgeText}`}
+                        return (
+                            <div
+                                key={cat.id || idx}
+                                className="bg-white rounded-2xl border border-[#E0E0E0] p-6 shadow-2xs flex flex-col justify-between hover:shadow-sm transition-all"
+                            >
+                                {/* Card Header: Icon & Category Name */}
+                                <div>
+                                    <div className="flex items-center justify-between gap-3">
+                                        <div className="flex items-center gap-3">
+                                            <div
+                                                className={`w-11 h-11 rounded-xl flex items-center justify-center font-bold shrink-0 ${config.iconBg}`}
                                             >
-                                                {cat.unit_dipinjam} Dipinjam
-                                            </span>
+                                                <IconComponent size={20} />
+                                            </div>
+                                            <div>
+                                                <h3 className="text-base font-extrabold text-[#1D1616] leading-tight">
+                                                    {cat.name}
+                                                </h3>
+                                                <p className="text-[11px] font-semibold text-[#6B7280] mt-0.5">
+                                                    {cat.total_unit} Unit • {cat.total_barang} Model
+                                                </p>
+                                            </div>
                                         </div>
 
-                                        {/* Status & Loan Metrics */}
-                                        <div className="grid grid-cols-2 gap-2 mt-5 pt-4 border-t border-[#E0E0E0]/80">
-                                            <div className="bg-[#EEEEEE]/70 rounded-xl p-2.5">
-                                                <span className="text-[10px] uppercase font-bold text-[#6B7280] block">
-                                                    PUNCAK RAMAI
-                                                </span>
-                                                <span className="text-xs font-extrabold text-[#1D1616] mt-0.5 block">
-                                                    Hari {cat.peak_day} ({cat.max_daily_loans} item)
-                                                </span>
-                                            </div>
-                                            <div className="bg-[#EEEEEE]/70 rounded-xl p-2.5">
-                                                <span className="text-[10px] uppercase font-bold text-[#6B7280] block">
-                                                    TOTAL 7 HARI
-                                                </span>
-                                                <span className="text-xs font-extrabold text-[#1D1616] mt-0.5 block">
-                                                    {cat.total_loans_week} Peminjaman
-                                                </span>
-                                            </div>
-                                        </div>
+                                        <span
+                                            className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${config.badgeBg} ${config.badgeBorder} ${config.badgeText}`}
+                                        >
+                                            {cat.unit_dipinjam} Dipinjam
+                                        </span>
                                     </div>
 
-                                    {/* Bar Chart (Day by day loans) */}
-                                    <div className="mt-4 pt-2">
-                                        <div className="flex items-center justify-between text-[11px] font-semibold text-[#6B7280] mb-2 px-1">
-                                            <span>Grafik Peminjaman Harian</span>
-                                            <span className="text-[10px] font-bold text-[#1D1616] flex items-center gap-1">
-                                                <TrendingUp size={11} className={config.badgeText} />
-                                                Tren Sirkulasi
+                                    {/* Status & Loan Metrics */}
+                                    <div className="grid grid-cols-2 gap-2 mt-5 pt-4 border-t border-[#E0E0E0]/80">
+                                        <div className="bg-[#EEEEEE]/70 rounded-xl p-2.5">
+                                            <span className="text-[10px] uppercase font-bold text-[#6B7280] block">
+                                                PUNCAK RAMAI
+                                            </span>
+                                            <span className="text-xs font-extrabold text-[#1D1616] mt-0.5 block">
+                                                Hari {cat.peak_day} ({cat.max_daily_loans} item)
                                             </span>
                                         </div>
-
-                                        <CategoryBarChart
-                                            data={cat.daily_loans}
-                                            color={config.color}
-                                        />
+                                        <div className="bg-[#EEEEEE]/70 rounded-xl p-2.5">
+                                            <span className="text-[10px] uppercase font-bold text-[#6B7280] block">
+                                                TOTAL 7 HARI
+                                            </span>
+                                            <span className="text-xs font-extrabold text-[#1D1616] mt-0.5 block">
+                                                {cat.total_loans_week} Peminjaman
+                                            </span>
+                                        </div>
                                     </div>
                                 </div>
-                            );
-                        })}
-                    </div>
+
+                                {/* Bar Chart (Day by day loans) */}
+                                <div className="mt-4 pt-2">
+                                    <div className="flex items-center justify-between text-[11px] font-semibold text-[#6B7280] mb-2 px-1">
+                                        <span>Grafik Peminjaman Harian</span>
+                                        <span className="text-[10px] font-bold text-[#1D1616] flex items-center gap-1">
+                                            <TrendingUp size={11} className={config.badgeText} />
+                                            Tren Sirkulasi
+                                        </span>
+                                    </div>
+
+                                    <CategoryBarChart
+                                        data={cat.daily_loans}
+                                        color={config.color}
+                                    />
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
 
                 {/* 3. ANALISIS SIRKULASI & MAINTENANCE (HORIZONTAL BAR CHARTS) */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -524,21 +524,21 @@ export default function Dashboard({
                                             >
                                                 {initials}
                                             </div>
-                                             <div className="min-w-0">
-                                                 <div className="flex items-center gap-1.5">
-                                                     <p className="text-xs font-extrabold text-[#1D1616] truncate">
-                                                         {log.user_name}
-                                                     </p>
-                                                     {log.is_guest && (
-                                                         <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                                                             Tamu
-                                                         </span>
-                                                     )}
-                                                 </div>
-                                                 <p className="text-[11px] font-semibold text-[#6B7280] truncate">
-                                                     {log.is_guest ? log.user_email : `NIP: ${log.user_nip}`}
-                                                 </p>
-                                             </div>
+                                            <div className="min-w-0">
+                                                <div className="flex items-center gap-1.5">
+                                                    <p className="text-xs font-extrabold text-[#1D1616] truncate">
+                                                        {log.user_name}
+                                                    </p>
+                                                    {log.is_guest && (
+                                                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                                            Tamu
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <p className="text-[11px] font-semibold text-[#6B7280] truncate">
+                                                    {log.is_guest ? log.user_email : `NIP: ${log.user_nip}`}
+                                                </p>
+                                            </div>
                                         </div>
 
                                         {/* Barang & Unit */}

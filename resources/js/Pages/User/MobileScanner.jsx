@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import UserMobileLayout from '@/Layouts/UserMobileLayout';
 import {
     Zap,
@@ -21,8 +21,8 @@ import {
 } from 'lucide-react';
 import axios from 'axios';
 import jsQR from 'jsqr';
-import { compressImageFile } from '@/utils/imageCompressor';
 import CustomSelect from '@/components/CustomSelect';
+import CameraStampModal from '@/components/CameraStampModal';
 
 export default function MobileScanner({
     categories = [],
@@ -45,14 +45,14 @@ export default function MobileScanner({
     const [customDurationValue, setCustomDurationValue] = useState('');
     const [customDurationUnit, setCustomDurationUnit] = useState('jam'); // 'jam' | 'hari'
     const [sheetError, setSheetError] = useState(null);
+    const [cameraStampMode, setCameraStampMode] = useState(null); // null | 'pinjam' | 'kembali'
+    const authUserName = usePage().props?.auth?.user?.nama || '';
 
     const videoRef = useRef(null);
     const streamRef = useRef(null);
     const canvasRef = useRef(null);
     const isScanningRef = useRef(true);
     const fileInputRef = useRef(null);
-    const borrowPhotoInputRef = useRef(null);
-    const returnPhotoInputRef = useRef(null);
 
     const calculateDeadline = (minutes) => {
         const d = new Date(Date.now() + minutes * 60 * 1000);
@@ -86,30 +86,6 @@ export default function MobileScanner({
         catatan: '',
         foto_kondisi: '',
     });
-
-    const handleBorrowPhotoChange = async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        setSheetError(null);
-        try {
-            const compressed = await compressImageFile(file);
-            setBorrowData('foto_pinjam', compressed);
-        } catch {
-            setSheetError('Gagal memproses foto barang. Silakan coba lagi.');
-        }
-    };
-
-    const handleReturnPhotoChange = async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        setSheetError(null);
-        try {
-            const compressed = await compressImageFile(file);
-            setReturnData('foto_kondisi', compressed);
-        } catch {
-            setSheetError('Gagal memproses foto kondisi barang. Silakan coba lagi.');
-        }
-    };
 
     const handleDurationPresetChange = (minutes) => {
         setBorrowDurationPreset(minutes);
@@ -549,7 +525,7 @@ export default function MobileScanner({
                     ref={videoRef}
                     className={`absolute inset-0 w-full h-full object-cover ${
                         cameraActive ? 'block' : 'hidden'
-                    } ${facingMode === 'user' ? '-scale-x-100' : ''}`}
+                    }`}
                     playsInline
                     autoPlay
                     muted
@@ -1107,14 +1083,6 @@ export default function MobileScanner({
                                     <label className="block text-xs font-bold text-[#1D1616] mb-1.5">
                                         Foto Barang Sebelum Dipinjam <span className="text-[#D84040]">*</span>
                                     </label>
-                                    <input
-                                        ref={borrowPhotoInputRef}
-                                        type="file"
-                                        accept="image/*"
-                                        capture="environment"
-                                        onChange={handleBorrowPhotoChange}
-                                        className="hidden"
-                                    />
                                     {borrowData.foto_pinjam ? (
                                         <div className="relative rounded-[12px] overflow-hidden border border-[#E0E0E0] bg-[#F8F9FA]">
                                             <img
@@ -1124,22 +1092,28 @@ export default function MobileScanner({
                                             />
                                             <button
                                                 type="button"
-                                                onClick={() => borrowPhotoInputRef.current?.click()}
+                                                onClick={() => {
+                                                    stopCamera();
+                                                    setCameraStampMode('pinjam');
+                                                }}
                                                 className="absolute bottom-2 right-2 px-3 py-1.5 rounded-lg bg-black/75 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
                                             >
                                                 <Camera size={13} />
-                                                <span>Ganti Foto</span>
+                                                <span>Foto Ulang</span>
                                             </button>
                                         </div>
                                     ) : (
                                         <button
                                             type="button"
-                                            onClick={() => borrowPhotoInputRef.current?.click()}
+                                            onClick={() => {
+                                                stopCamera();
+                                                setCameraStampMode('pinjam');
+                                            }}
                                             className="w-full py-4 border-2 border-dashed border-[#D84040]/40 hover:border-[#D84040] rounded-[12px] bg-[#FEF2F2]/40 text-[#D84040] flex flex-col items-center justify-center gap-1.5 transition-colors cursor-pointer"
                                         >
                                             <Camera size={22} />
-                                            <span className="text-xs font-bold">Ambil / Unggah Foto Barang</span>
-                                            <span className="text-[10px] text-[#8C93A0]">Wajib dilampirkan sebelum meminjam</span>
+                                            <span className="text-xs font-bold">Buka Kamera & Ambil Foto Bukti</span>
+                                            <span className="text-[10px] text-[#8C93A0]">Otomatis menambahkan stamp waktu & lokasi</span>
                                         </button>
                                     )}
                                 </div>
@@ -1192,14 +1166,6 @@ export default function MobileScanner({
                                     <label className="block text-xs font-bold text-[#1D1616] mb-1.5">
                                         Foto Kondisi Saat Dikembalikan <span className="text-[#D84040]">*</span>
                                     </label>
-                                    <input
-                                        ref={returnPhotoInputRef}
-                                        type="file"
-                                        accept="image/*"
-                                        capture="environment"
-                                        onChange={handleReturnPhotoChange}
-                                        className="hidden"
-                                    />
                                     {returnData.foto_kondisi ? (
                                         <div className="relative rounded-[12px] overflow-hidden border border-[#E0E0E0] bg-[#F8F9FA]">
                                             <img
@@ -1209,22 +1175,28 @@ export default function MobileScanner({
                                             />
                                             <button
                                                 type="button"
-                                                onClick={() => returnPhotoInputRef.current?.click()}
+                                                onClick={() => {
+                                                    stopCamera();
+                                                    setCameraStampMode('kembali');
+                                                }}
                                                 className="absolute bottom-2 right-2 px-3 py-1.5 rounded-lg bg-black/75 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
                                             >
                                                 <Camera size={13} />
-                                                <span>Ganti Foto</span>
+                                                <span>Foto Ulang</span>
                                             </button>
                                         </div>
                                     ) : (
                                         <button
                                             type="button"
-                                            onClick={() => returnPhotoInputRef.current?.click()}
+                                            onClick={() => {
+                                                stopCamera();
+                                                setCameraStampMode('kembali');
+                                            }}
                                             className="w-full py-4 border-2 border-dashed border-[#D84040]/40 hover:border-[#D84040] rounded-[12px] bg-[#FEF2F2]/40 text-[#D84040] flex flex-col items-center justify-center gap-1.5 transition-colors cursor-pointer"
                                         >
                                             <Camera size={22} />
-                                            <span className="text-xs font-bold">Ambil / Unggah Foto Kondisi</span>
-                                            <span className="text-[10px] text-[#8C93A0]">Wajib dilampirkan saat mengembalikan</span>
+                                            <span className="text-xs font-bold">Buka Kamera & Ambil Foto Kondisi</span>
+                                            <span className="text-[10px] text-[#8C93A0]">Otomatis menambahkan stamp waktu & lokasi</span>
                                         </button>
                                     )}
                                 </div>
@@ -1261,6 +1233,25 @@ export default function MobileScanner({
                     </div>
                 </div>
             )}
+            <CameraStampModal
+                isOpen={Boolean(cameraStampMode)}
+                onClose={() => setCameraStampMode(null)}
+                mode={cameraStampMode === 'kembali' ? 'kembali' : 'pinjam'}
+                unitLabel={
+                    scannedUnit
+                        ? `${scannedUnit.kode_unit}${scannedUnit.barang?.nama_barang ? ` (${scannedUnit.barang.nama_barang})` : ''}`
+                        : ''
+                }
+                userName={authUserName}
+                onCapture={(dataUrl) => {
+                    if (cameraStampMode === 'kembali') {
+                        setReturnData('foto_kondisi', dataUrl);
+                    } else {
+                        setBorrowData('foto_pinjam', dataUrl);
+                    }
+                    setSheetError(null);
+                }}
+            />
         </UserMobileLayout>
     );
 }

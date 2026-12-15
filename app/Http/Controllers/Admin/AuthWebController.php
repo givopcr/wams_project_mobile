@@ -15,7 +15,7 @@ use Laravel\Socialite\Facades\Socialite;
 
 class AuthWebController extends Controller
 {
-    public function showLogin(Request $request): Response
+    public function showLogin(Request $request)
     {
         $safeRedirect = $this->sanitizeRedirectUrl($request, $request->query('redirect'));
         if ($safeRedirect) {
@@ -26,6 +26,10 @@ class AuthWebController extends Controller
             'status' => session('status') ?? $request->query('message'),
             'initialTab' => $request->query('tab', 'login'),
             'redirect' => $safeRedirect,
+        ])->toResponse($request)->withHeaders([
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
         ]);
     }
 
@@ -50,7 +54,7 @@ class AuthWebController extends Controller
         $user = User::create([
             'nama' => $validated['nama'],
             'email' => $validated['email'],
-            'nip' => $validated['nip'] ?: null,
+            'nip' => ! empty($validated['nip']) ? $validated['nip'] : null,
             'password' => Hash::make($validated['password']),
             'role' => 'user',
         ]);
@@ -60,7 +64,11 @@ class AuthWebController extends Controller
 
         $targetUrl = $this->resolvePostAuthRedirect($request, $user);
 
-        return redirect()->to($targetUrl)->with('success', 'Registrasi berhasil! Selamat datang di WAMS, '.$user->nama.'.');
+        return $this->authRedirect(
+            $request,
+            $targetUrl,
+            'Registrasi berhasil! Selamat datang di WAMS, '.$user->nama.'.'
+        );
     }
 
     public function login(Request $request)
@@ -89,7 +97,7 @@ class AuthWebController extends Controller
 
             $targetUrl = $this->resolvePostAuthRedirect($request, $user);
 
-            return redirect()->to($targetUrl);
+            return $this->authRedirect($request, $targetUrl);
         }
 
         throw ValidationException::withMessages([
@@ -104,7 +112,28 @@ class AuthWebController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login')->with('success', 'Sesi Anda telah berhasil diakhiri.');
+        return $this->authRedirect(
+            $request,
+            route('login'),
+            'Sesi Anda telah berhasil diakhiri.'
+        );
+    }
+
+    /**
+     * Gunakan full page reload (Inertia::location) untuk transisi autentikasi
+     * agar CSRF token, cookie sesi, dan state JS selalu bersih tanpa 419.
+     */
+    private function authRedirect(Request $request, string $url, ?string $flashSuccess = null)
+    {
+        if ($flashSuccess) {
+            $request->session()->flash('success', $flashSuccess);
+        }
+
+        if ($request->header('X-Inertia')) {
+            return Inertia::location($url);
+        }
+
+        return redirect()->to($url);
     }
 
     /**

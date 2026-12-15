@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import UserMobileLayout from '@/Layouts/UserMobileLayout';
 import {
     Wrench,
@@ -14,7 +14,7 @@ import {
     RefreshCw
 } from 'lucide-react';
 import axios from 'axios';
-import { compressImageFile } from '@/utils/imageCompressor';
+import CameraStampModal from '@/components/CameraStampModal';
 
 function formatIndoDate(dateStr) {
     if (!dateStr) return '-';
@@ -48,20 +48,10 @@ export default function MobileDetailBarang({ barang }) {
     const [tanggalKembali, setTanggalKembali] = useState(defaultReturnIso);
     const [keperluan, setKeperluan] = useState('');
     const [fotoPinjam, setFotoPinjam] = useState(null);
+    const [showCameraModal, setShowCameraModal] = useState(false);
+    const authUserName = usePage().props?.auth?.user?.nama || '';
     const [submitting, setSubmitting] = useState(false);
     const [formError, setFormError] = useState('');
-
-    const handleFotoPinjamChange = async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        try {
-            const compressed = await compressImageFile(file);
-            setFotoPinjam(compressed);
-            setFormError('');
-        } catch {
-            setFormError('Gagal memproses foto barang.');
-        }
-    };
 
     if (!barang) {
         return (
@@ -310,20 +300,14 @@ export default function MobileDetailBarang({ barang }) {
                         <label className="block text-[13px] font-semibold text-[#1D1616] mb-[8px]">
                             Foto Barang Sebelum Dipinjam <span className="text-[#D84040]">* (Wajib)</span>
                         </label>
-                        <label
+                        <div
+                            onClick={() => setShowCameraModal(true)}
                             className={`w-full h-[150px] bg-white rounded-[12px] border flex flex-col items-center justify-center cursor-pointer overflow-hidden relative transition-colors ${
                                 fotoPinjam
                                     ? 'border-[#059669]'
                                     : 'border-dashed border-[#D84040]/60 hover:border-[#D84040]'
                             }`}
                         >
-                            <input
-                                type="file"
-                                accept="image/*"
-                                capture="environment"
-                                onChange={handleFotoPinjamChange}
-                                className="hidden"
-                            />
                             {fotoPinjam ? (
                                 <>
                                     <img
@@ -334,7 +318,7 @@ export default function MobileDetailBarang({ barang }) {
                                     <button
                                         type="button"
                                         onClick={(e) => {
-                                            e.preventDefault();
+                                            e.stopPropagation();
                                             setFotoPinjam(null);
                                         }}
                                         className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center cursor-pointer"
@@ -346,14 +330,33 @@ export default function MobileDetailBarang({ barang }) {
                                 <>
                                     <Camera size={32} className="text-[#D84040]" />
                                     <span className="mt-[8px] text-[13px] font-semibold text-[#1D1616]">
-                                        Ketuk untuk ambil foto barang sebelum dipinjam
+                                        Ketuk untuk buka kamera & ambil foto bukti
                                     </span>
                                     <span className="mt-[2px] text-[11px] text-[#8C93A0]">
-                                        Wajib diisi dan tidak boleh dilewati
+                                        Otomatis menambahkan stamp waktu & lokasi
                                     </span>
                                 </>
                             )}
-                        </label>
+                        </div>
+                        <CameraStampModal
+                            isOpen={showCameraModal}
+                            onClose={() => setShowCameraModal(false)}
+                            mode="pinjam"
+                            unitLabel={
+                                selectedUnitIds.length > 0
+                                    ? `${availableUnits
+                                          .filter((u) => selectedUnitIds.includes(u.id))
+                                          .map((u) => u.kode_unit)
+                                          .slice(0, 2)
+                                          .join(', ')}${barang?.nama_barang ? ` (${barang.nama_barang})` : ''}`
+                                    : barang?.nama_barang || ''
+                            }
+                            userName={authUserName}
+                            onCapture={(dataUrl) => {
+                                setFotoPinjam(dataUrl);
+                                setFormError('');
+                            }}
+                        />
                     </div>
 
                     {/* Keperluan (Opsional) */}

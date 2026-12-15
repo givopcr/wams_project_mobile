@@ -372,4 +372,36 @@ class RouteAndSecurityAuditTest extends TestCase
 
         $this->assertNotNull($oauthUser->fresh()->password);
     }
+
+    public function test_register_and_logout_inertia_force_clean_location_and_user_role(): void
+    {
+        // Halaman login tidak boleh di-cache (mencegah stale CSRF token dari tombol Back browser)
+        $loginResponse = $this->get('/login');
+        $loginResponse->assertStatus(200);
+        $this->assertStringContainsString('no-store', (string) $loginResponse->headers->get('Cache-Control'));
+
+        // Registrasi akun baru lewat Inertia -> role wajib 'user' dan diarahkan ke /user/dashboard via X-Inertia-Location
+        $registerResponse = $this->withHeaders(['X-Inertia' => 'true'])
+            ->post('/register', [
+                'nama' => 'Mahasiswa Baru',
+                'email' => 'mahasiswa.baru@wams.test',
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+            ]);
+
+        $registerResponse->assertStatus(409);
+        $this->assertSame(route('user.dashboard'), $registerResponse->headers->get('X-Inertia-Location'));
+
+        $createdUser = User::where('email', 'mahasiswa.baru@wams.test')->first();
+        $this->assertNotNull($createdUser);
+        $this->assertSame('user', $createdUser->role);
+
+        // Logout lewat Inertia -> sesi dihapus dan diarahkan ke /login via X-Inertia-Location (fresh CSRF token)
+        $logoutResponse = $this->withHeaders(['X-Inertia' => 'true'])
+            ->post('/logout');
+
+        $logoutResponse->assertStatus(409);
+        $this->assertSame(route('login'), $logoutResponse->headers->get('X-Inertia-Location'));
+        $this->assertGuest();
+    }
 }

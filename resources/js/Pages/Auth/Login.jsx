@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useForm, Head } from '@inertiajs/react';
+import { useForm, usePage, Head } from '@inertiajs/react';
 import { User, Lock, Eye, EyeOff, ShieldAlert, KeyRound, Mail, X, CheckCircle2, RefreshCw, IdCard, UserPlus, Sparkles } from 'lucide-react';
 
 export default function Login({ status, initialTab = 'login', redirect = null }) {
+    const { flash } = usePage().props;
+    const successBanner = status || flash?.success;
+    const errorBanner = flash?.error;
     const [activeTab, setActiveTab] = useState(initialTab || 'login');
     const [showPassword, setShowPassword] = useState(false);
     const [showRegPassword, setShowRegPassword] = useState(false);
@@ -244,11 +247,17 @@ export default function Login({ status, initialTab = 'login', redirect = null })
                             </div>
                         </div>
 
-                        {/* Flash Status Message */}
-                        {status && (
+                        {/* Flash Status / Error Message */}
+                        {successBanner && (
                             <div className="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs flex items-center gap-2.5">
                                 <CheckCircle2 size={16} className="shrink-0 text-emerald-600" />
-                                <span>{status}</span>
+                                <span>{successBanner}</span>
+                            </div>
+                        )}
+                        {errorBanner && (
+                            <div className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5">
+                                <ShieldAlert size={16} className="shrink-0 text-rose-600" />
+                                <span>{errorBanner}</span>
                             </div>
                         )}
 
