@@ -549,7 +549,7 @@ export default function MobileScanner({
                     ref={videoRef}
                     className={`absolute inset-0 w-full h-full object-cover ${
                         cameraActive ? 'block' : 'hidden'
-                    }`}
+                    } ${facingMode === 'user' ? '-scale-x-100' : ''}`}
                     playsInline
                     autoPlay
                     muted
