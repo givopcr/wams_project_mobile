@@ -291,7 +291,10 @@ export default function CameraStampModal({
     const titleLabel = isReturn ? 'Foto Bukti Pengembalian' : 'Foto Bukti Peminjaman';
 
     return (
-        <div className="fixed inset-0 z-[90] bg-black flex flex-col select-none">
+        <div
+            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[10050] h-[100dvh] bg-black flex flex-col select-none"
+        >
             <input
                 ref={fallbackInputRef}
                 type="file"
@@ -431,7 +434,10 @@ export default function CameraStampModal({
             </div>
 
             {/* Bottom Controls */}
-            <div className="px-5 py-4 bg-black/90 border-t border-white/10 shrink-0">
+            <div
+                style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom, 16px))' }}
+                className="px-5 pt-4 bg-black/90 border-t border-white/10 shrink-0"
+            >
                 {previewDataUrl ? (
                     <div className="flex items-center justify-center gap-3 max-w-md mx-auto">
                         <button
