@@ -8,6 +8,7 @@ import {
     Cog,
     Bell,
     CheckCircle2,
+    Clock,
     Hourglass,
     Hammer,
     AlarmClock,
