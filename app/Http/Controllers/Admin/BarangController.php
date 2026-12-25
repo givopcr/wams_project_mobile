@@ -333,7 +333,7 @@ class BarangController extends Controller
                     'jumlah' => (float) $t->jumlah,
                     'sisa_stok' => (float) $t->sisa_stok,
                     'keterangan' => $t->keterangan ?: '-',
-                    'user_nama' => $t->user?->nama ?? 'Sistem',
+                    'user_nama' => $t->user?->nama ?? ($t->tipe === 'keluar' ? 'Tamu (Scan QR)' : 'Sistem'),
                     'user_nip' => $t->user?->nip ?? '-',
                     'tanggal' => $t->created_at->format('d M Y H:i'),
                 ];
@@ -540,6 +540,8 @@ class BarangController extends Controller
             'id' => $k->id,
             'nama_kategori' => $k->nama_kategori,
             'qr_code' => $k->qr_code ?: "/scan/kategori/{$k->id}",
+            'qr_payload' => url("/scan/kategori/{$k->id}"),
+            'scan_url' => url("/scan/kategori/{$k->id}"),
             'total_barang' => $k->barang_count,
             'total_unit' => $k->units->count(),
         ]);
@@ -551,7 +553,8 @@ class BarangController extends Controller
             'kategori' => $u->barang?->kategori?->nama_kategori ?? 'Umum',
             'status' => $u->status,
             'kondisi' => $u->kondisi,
-            'qr_payload' => url("/scan/{$u->kode_unit}"),
+            'qr_payload' => url("/scan/u/{$u->id}"),
+            'scan_url' => url("/scan/u/{$u->id}"),
         ]);
 
         return Inertia::render('QrCode/Index', [

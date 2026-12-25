@@ -404,4 +404,109 @@ class RouteAndSecurityAuditTest extends TestCase
         $this->assertSame(route('login'), $logoutResponse->headers->get('X-Inertia-Location'));
         $this->assertGuest();
     }
+
+    public function test_direct_camera_qr_scan_works_without_login_for_units_categories_and_special_items(): void
+    {
+        // 1. Unit dengan spasi pada kode_unit tetap bisa dibuka via /scan/u/{id} tanpa login
+        $spacedUnit = BarangUnit::create([
+            'barang_id' => $this->barang->id,
+            'kode_unit' => 'Fluke 78 Automotive Multimeter',
+            'status' => 'tersedia',
+            'kondisi' => 'baik',
+        ]);
+
+        $this->get('/scan/u/' . $spacedUnit->id)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Guest/Borrow')
+                ->where('unit.kode_unit', 'Fluke 78 Automotive Multimeter')
+            );
+
+        // 2. Scan QR Kategori Rak (/scan/kategori/{id}) langsung membuka katalog publik tanpa dipaksa login
+        $this->get('/scan/kategori/' . $this->kategori->id)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Guest/Category')
+                ->where('kategori.id', $this->kategori->id)
+            );
+
+        // 3. Pengambilan bahan habis pakai tanpa login melalui katalog rak QR
+        $katHabis = KategoriBarang::create([
+            'nama_kategori' => 'Komponen Habis Pakai',
+            'tipe' => 'habis_pakai',
+        ]);
+        $bahan = Barang::create([
+            'kategori_id' => $katHabis->id,
+            'tipe' => 'habis_pakai',
+            'nama_barang' => 'Timah Solder',
+            'kode_barang' => 'TMH-01',
+            'satuan' => 'roll',
+            'stok_saat_ini' => 10,
+            'stok_minimum' => 2,
+        ]);
+
+        $this->postJson('/guest/pakai-bahan/' . $bahan->id, [
+            'nama' => 'Tamu Riset',
+            'email' => 'tamu.riset@brin.go.id',
+            'jumlah' => 2,
+            'keperluan' => 'Solder PCB',
+        ])->assertOk()->assertJsonPath('success', true);
+
+        $this->assertEquals(8.0, (float) $bahan->fresh()->stok_saat_ini);
+
+        // 4. Barang perlu_persetujuan tetap bisa diajukan tanpa login lewat OTP -> masuk menunggu_persetujuan
+        $specialBarang = Barang::create([
+            'kategori_id' => $this->kategori->id,
+            'tipe' => 'aset',
+            'nama_barang' => 'Oscilloscope Presisi',
+            'kode_barang' => 'OSC-01',
+            'perlu_persetujuan' => true,
+        ]);
+        $specialUnit = BarangUnit::create([
+            'barang_id' => $specialBarang->id,
+            'kode_unit' => 'OSC 01 UNIT A',
+            'status' => 'tersedia',
+            'kondisi' => 'baik',
+        ]);
+
+        $this->get('/scan/u/' . $specialUnit->id)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Guest/Borrow')
+                ->where('barang.perlu_persetujuan', true)
+            );
+
+        $validPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+        $encodedSpecial = rawurlencode($specialUnit->kode_unit);
+
+        $submitRes = $this->postJson('/guest/pinjam/' . $encodedSpecial, [
+            'nama' => 'Peneliti Tamu',
+            'email' => 'peneliti@brin.go.id',
+            'durasi_menit' => 120,
+            'keperluan' => 'Uji sinyal sensor',
+            'foto_pinjam' => $validPng,
+        ]);
+        $submitRes->assertOk()->assertJsonPath('requires_otp', true);
+
+        $otpRecord = \App\Models\GuestOtp::where('email', 'peneliti@brin.go.id')->latest()->first();
+        $this->assertNotNull($otpRecord);
+
+        $verifyRes = $this->postJson('/guest/pinjam/' . $encodedSpecial . '/verify-otp', [
+            'email' => 'peneliti@brin.go.id',
+            'otp_code' => $otpRecord->otp_code,
+        ]);
+        $verifyRes->assertOk()->assertJsonPath('success', true);
+
+        $this->assertSame('menunggu_persetujuan', $specialUnit->fresh()->status);
+
+        // 5. Generator QR Admin menghasilkan URL penuh (http/https) baik untuk Unit maupun Kategori
+        $this->actingAs($this->admin)
+            ->get('/admin/qrcode')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('QrCode/Index')
+                ->where('units.0.qr_payload', fn ($val) => str_starts_with($val, 'http') && str_contains($val, '/scan/u/'))
+                ->where('categories.0.qr_payload', fn ($val) => str_starts_with($val, 'http') && str_contains($val, '/scan/kategori/'))
+            );
+    }
 }

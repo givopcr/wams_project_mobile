@@ -408,10 +408,10 @@ export default function QrCodeIndex({ categories = [], units = [] }) {
                                 </div>
                                 <div>
                                     <h3 className="text-xs font-bold text-[#1D1616]">
-                                        QR Code Peminjaman Tamu (Mobile Web Tanpa Instal Aplikasi)
+                                        QR Code Akses Langsung Kamera HP (iOS Camera & Google Lens — Tanpa Login)
                                     </h3>
                                     <p className="text-[11px] text-[#6B7280] mt-0.5 max-w-3xl leading-relaxed">
-                                        Stiker QR ini ditempelkan pada fisik alat. Ketika tamu memindai menggunakan kamera HP, kamera otomatis membuka link website tamu (<code className="text-[#D84040] font-mono font-bold">/scan/[kode_unit]</code>) untuk mengisi nama, email, durasi, dan verifikasi OTP jika lebih dari 4 jam.
+                                        Stiker QR ini menggunakan URL pendek bersih (<code className="text-[#D84040] font-mono font-bold">/scan/u/[id]</code>) agar bebas masalah spasi dan cepat terbaca kamera bawaan iOS maupun Google Lens untuk langsung meminjam atau mengembalikan alat tanpa harus login terlebih dahulu.
                                     </p>
                                 </div>
                             </div>
@@ -472,13 +472,13 @@ export default function QrCodeIndex({ categories = [], units = [] }) {
 
                                             {/* Tautan URL Langsung */}
                                             <a
-                                                href={`/scan/${u.kode_unit}`}
+                                                href={`/scan/u/${u.id}?mode=guest`}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="w-full py-1.5 px-2 bg-red-50 hover:bg-red-100 text-[#D84040] rounded-lg text-[11px] font-mono font-bold flex items-center justify-center gap-1 mb-3 transition-colors"
-                                                title="Klik untuk membuka tampilan web tamu di tab baru"
+                                                title="Klik untuk menguji tampilan langsung saat di-scan kamera HP"
                                             >
-                                                <span>/scan/{u.kode_unit}</span>
+                                                <span>/scan/u/{u.id}</span>
                                                 <ExternalLink size={12} />
                                             </a>
 
@@ -507,6 +507,20 @@ export default function QrCodeIndex({ categories = [], units = [] }) {
                 {/* TAB 2: KATEGORI (RAK WORKSHOP) */}
                 {activeTab === 'categories' && (
                     <div className="space-y-4">
+                        <div className="bg-gradient-to-r from-red-50 to-orange-50 border border-red-200 rounded-2xl p-4 flex items-start gap-3">
+                            <div className="p-2.5 bg-[#D84040] text-white rounded-xl shrink-0">
+                                <Boxes size={20} />
+                            </div>
+                            <div>
+                                <h3 className="text-xs font-bold text-[#1D1616]">
+                                    QR Code Rak Kategori (Buka Katalog Rak & Pinjam Langsung Lewat Kamera HP)
+                                </h3>
+                                <p className="text-[11px] text-[#6B7280] mt-0.5 max-w-3xl leading-relaxed">
+                                    Tempelkan stiker ini di rak penyimpanan. Saat dipindai menggunakan Kamera iOS atau Google Lens, pengguna langsung melihat daftar alat yang tersedia di rak tersebut dan dapat langsung meminjam tanpa wajib login.
+                                </p>
+                            </div>
+                        </div>
+
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                             {categories.map((kat) => (
                                 <div
@@ -525,7 +539,7 @@ export default function QrCodeIndex({ categories = [], units = [] }) {
                                     <div className="bg-white p-4 rounded-xl mb-4 border-2 border-[#E0E0E0] relative">
                                         <QRCodeSVG
                                             id={`qr-svg-${kat.id}`}
-                                            value={kat.qr_code}
+                                            value={kat.qr_payload || `${window.location.origin}/scan/kategori/${kat.id}`}
                                             size={150}
                                             level="H"
                                             includeMargin={false}
@@ -533,12 +547,20 @@ export default function QrCodeIndex({ categories = [], units = [] }) {
                                         />
                                     </div>
 
-                                    <h3 className="font-extrabold text-[#1D1616] text-base mb-1">
+                                    <h3 className="font-extrabold text-[#1D1616] text-base mb-2">
                                         {kat.nama_kategori}
                                     </h3>
-                                    <p className="text-xs font-mono text-[#D84040] mb-4 font-bold">
-                                        {kat.qr_code}
-                                    </p>
+
+                                    <a
+                                        href={`/scan/kategori/${kat.id}?mode=guest`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="w-full py-1.5 px-2 bg-red-50 hover:bg-red-100 text-[#D84040] rounded-lg text-[11px] font-mono font-bold flex items-center justify-center gap-1 mb-3 transition-colors"
+                                        title="Klik untuk menguji halaman rak publik tanpa login"
+                                    >
+                                        <span>/scan/kategori/{kat.id}</span>
+                                        <ExternalLink size={12} />
+                                    </a>
 
                                     <div className="w-full mb-4">
                                         <button

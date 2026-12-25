@@ -19,6 +19,8 @@ import {
 import CameraStampModal from '@/components/CameraStampModal';
 
 export default function GuestStatus({ unit, logbook }) {
+    const isPendingApproval = logbook?.status_transaksi === 'menunggu_persetujuan';
+    const encodedUnitCode = encodeURIComponent(unit?.kode_unit || '');
     const [timeLeft, setTimeLeft] = useState('');
     const [isOverdue, setIsOverdue] = useState(false);
 
@@ -87,7 +89,7 @@ export default function GuestStatus({ unit, logbook }) {
 
         try {
             const token = logbook.return_token || localStorage.getItem(`wams_guest_token_${unit.kode_unit}`);
-            const response = await axios.post(`/guest/return/${unit.kode_unit}`, {
+            const response = await axios.post(`/guest/return/${encodedUnitCode}`, {
                 kondisi: kondisi,
                 catatan: catatan.trim(),
                 foto_kondisi: fotoKondisi,
@@ -153,7 +155,7 @@ export default function GuestStatus({ unit, logbook }) {
 
                         <button
                             type="button"
-                            onClick={() => (window.location.href = `/scan/${unit.kode_unit}`)}
+                            onClick={() => (window.location.href = unit.id ? `/scan/u/${unit.id}` : `/scan/${encodedUnitCode}`)}
                             className="w-full py-3 bg-[#1D1616] hover:bg-black text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
                         >
                             Selesai & Tutup Halaman
@@ -166,11 +168,11 @@ export default function GuestStatus({ unit, logbook }) {
                             <div className="flex items-center justify-between pb-3 border-b border-[#E0E0E0]">
                                 <div className="flex items-center gap-2">
                                     <span className="relative flex h-3 w-3">
-                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                        <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                                        <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isPendingApproval ? 'bg-amber-400' : 'bg-emerald-400'}`}></span>
+                                        <span className={`relative inline-flex rounded-full h-3 w-3 ${isPendingApproval ? 'bg-amber-500' : 'bg-emerald-500'}`}></span>
                                     </span>
-                                    <span className="text-xs font-bold text-emerald-800 uppercase tracking-wide">
-                                        Sedang Dipinjam
+                                    <span className={`text-xs font-bold uppercase tracking-wide ${isPendingApproval ? 'text-amber-800' : 'text-emerald-800'}`}>
+                                        {isPendingApproval ? 'Menunggu Persetujuan Admin' : 'Sedang Dipinjam'}
                                     </span>
                                 </div>
                                 <span className="text-[11px] font-mono font-bold bg-[#EEEEEE] text-[#1D1616] px-2 py-0.5 rounded-md">
@@ -200,24 +202,38 @@ export default function GuestStatus({ unit, logbook }) {
                                 </div>
                             </div>
 
-                            {/* Countdown / Time remaining block */}
-                            <div
-                                className={`p-4 rounded-xl border text-center transition-all ${
-                                    isOverdue
-                                        ? 'bg-rose-50 border-rose-300 text-[#D84040]'
-                                        : 'bg-gradient-to-br from-[#1D1616] to-[#2D2424] text-white'
-                                }`}
-                            >
-                                <span className={`text-[10px] uppercase font-bold tracking-wider ${isOverdue ? 'text-[#D84040]' : 'text-zinc-400'}`}>
-                                    {isOverdue ? 'Waktu Pengembalian Terlewat' : 'Sisa Waktu Peminjaman'}
-                                </span>
-                                <div className="text-2xl font-black font-mono tracking-wider mt-1">
-                                    {timeLeft || 'Menghitung...'}
+                            {/* Countdown / Pending Approval block */}
+                            {isPendingApproval ? (
+                                <div className="p-4 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-center space-y-1.5">
+                                    <span className="text-[10px] uppercase font-bold tracking-wider text-amber-700">
+                                        Status Pengajuan Alat Khusus
+                                    </span>
+                                    <div className="text-sm font-extrabold">
+                                        Menunggu Persetujuan Admin Workshop
+                                    </div>
+                                    <p className="text-[11px] text-amber-800 leading-relaxed">
+                                        Unit ini telah direservasi atas nama Anda. Setelah disetujui Admin, status akan otomatis aktif menjadi Sedang Dipinjam.
+                                    </p>
                                 </div>
-                                <div className={`text-[11px] mt-1 ${isOverdue ? 'text-rose-700 font-semibold' : 'text-zinc-300'}`}>
-                                    Batas Kembali: {new Date(logbook.batas_kembali).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB
+                            ) : (
+                                <div
+                                    className={`p-4 rounded-xl border text-center transition-all ${
+                                        isOverdue
+                                            ? 'bg-rose-50 border-rose-300 text-[#D84040]'
+                                            : 'bg-gradient-to-br from-[#1D1616] to-[#2D2424] text-white'
+                                    }`}
+                                >
+                                    <span className={`text-[10px] uppercase font-bold tracking-wider ${isOverdue ? 'text-[#D84040]' : 'text-zinc-400'}`}>
+                                        {isOverdue ? 'Waktu Pengembalian Terlewat' : 'Sisa Waktu Peminjaman'}
+                                    </span>
+                                    <div className="text-2xl font-black font-mono tracking-wider mt-1">
+                                        {timeLeft || 'Menghitung...'}
+                                    </div>
+                                    <div className={`text-[11px] mt-1 ${isOverdue ? 'text-rose-700 font-semibold' : 'text-zinc-300'}`}>
+                                        Batas Kembali: {new Date(logbook.batas_kembali).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB
+                                    </div>
                                 </div>
-                            </div>
+                            )}
 
                             {/* Loan Metadata info */}
                             <div className="grid grid-cols-2 gap-2 text-xs pt-1">
@@ -243,23 +259,44 @@ export default function GuestStatus({ unit, logbook }) {
                             </div>
                         </div>
 
-                        {/* Action Card: Return Button */}
+                        {/* Action Card: Return or Refresh Approval Button */}
                         <div className="bg-white border border-[#E0E0E0] rounded-2xl p-4 shadow-2xs space-y-3">
-                            <div>
-                                <h4 className="text-xs font-bold text-[#1D1616]">Sudah Selesai Menggunakan?</h4>
-                                <p className="text-[11px] text-[#6B7280] mt-0.5">
-                                    Segera kembalikan peralatan ke rak/tempat asalnya dan konfirmasikan pengembalian di bawah.
-                                </p>
-                            </div>
+                            {isPendingApproval ? (
+                                <>
+                                    <div>
+                                        <h4 className="text-xs font-bold text-[#1D1616]">Cek Status Persetujuan</h4>
+                                        <p className="text-[11px] text-[#6B7280] mt-0.5">
+                                            Ketuk tombol di bawah untuk memperbarui status tiket setelah Admin menyetujui permohonan Anda.
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => window.location.reload()}
+                                        className="w-full py-3 bg-[#1D1616] hover:bg-black text-white text-xs font-bold rounded-xl shadow-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                                    >
+                                        <RefreshCw size={15} />
+                                        <span>Segarkan Status Tiket</span>
+                                    </button>
+                                </>
+                            ) : (
+                                <>
+                                    <div>
+                                        <h4 className="text-xs font-bold text-[#1D1616]">Sudah Selesai Menggunakan?</h4>
+                                        <p className="text-[11px] text-[#6B7280] mt-0.5">
+                                            Segera kembalikan peralatan ke rak/tempat asalnya dan konfirmasikan pengembalian di bawah.
+                                        </p>
+                                    </div>
 
-                            <button
-                                type="button"
-                                onClick={() => setShowReturnModal(true)}
-                                className="w-full py-3 bg-[#D84040] hover:bg-[#8E1616] text-white text-xs font-bold rounded-xl shadow-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                            >
-                                <RotateCcw size={15} />
-                                <span>Kembalikan Barang Sekarang</span>
-                            </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowReturnModal(true)}
+                                        className="w-full py-3 bg-[#D84040] hover:bg-[#8E1616] text-white text-xs font-bold rounded-xl shadow-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                                    >
+                                        <RotateCcw size={15} />
+                                        <span>Kembalikan Barang Sekarang</span>
+                                    </button>
+                                </>
+                            )}
                         </div>
                     </>
                 )}

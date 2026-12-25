@@ -128,13 +128,16 @@ Route::middleware(['auth', 'user'])->prefix('user')->name('user.')->group(functi
 
 /*
 |--------------------------------------------------------------------------
-| Public Guest Borrowing (Scan QR via Mobile Web)
+| Public Guest Borrowing (Scan QR via Mobile Web / Native Camera / Google Lens)
 |--------------------------------------------------------------------------
 */
+Route::get('/scan/u/{id}', [GuestPinjamController::class, 'showById'])->whereNumber('id')->middleware('throttle:60,1')->name('guest.scan.unit');
+Route::get('/scan/kategori/{id}', [GuestPinjamController::class, 'showCategory'])->whereNumber('id')->middleware('throttle:60,1')->name('guest.scan.category');
 Route::get('/scan/{kode_unit}', [GuestPinjamController::class, 'show'])->where('kode_unit', '.*')->middleware('throttle:60,1')->name('guest.scan');
-Route::post('/guest/pinjam/{kode_unit}', [GuestPinjamController::class, 'submitBorrow'])->where('kode_unit', '.*')->middleware('throttle:15,1')->name('guest.borrow.submit');
 Route::post('/guest/pinjam/{kode_unit}/verify-otp', [GuestPinjamController::class, 'verifyOtp'])->where('kode_unit', '.*')->middleware('throttle:10,1')->name('guest.borrow.verify_otp');
 Route::post('/guest/pinjam/{kode_unit}/resend-otp', [GuestPinjamController::class, 'resendOtp'])->where('kode_unit', '.*')->middleware('throttle:10,1')->name('guest.borrow.resend_otp');
+Route::post('/guest/pinjam/{kode_unit}', [GuestPinjamController::class, 'submitBorrow'])->where('kode_unit', '.*')->middleware('throttle:15,1')->name('guest.borrow.submit');
 Route::get('/guest/status/{kode_unit}', [GuestPinjamController::class, 'showStatus'])->where('kode_unit', '.*')->middleware('throttle:60,1')->name('guest.status');
 Route::post('/guest/return/{kode_unit}', [GuestPinjamController::class, 'submitReturn'])->where('kode_unit', '.*')->middleware('throttle:15,1')->name('guest.return.submit');
+Route::post('/guest/pakai-bahan/{barang_id}', [GuestPinjamController::class, 'submitConsumable'])->whereNumber('barang_id')->middleware('throttle:15,1')->name('guest.consumable.submit');
 

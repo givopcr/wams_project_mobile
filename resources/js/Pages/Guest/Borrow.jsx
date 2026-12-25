@@ -27,12 +27,14 @@ export default function GuestBorrow({
     max_standard_duration_minutes = 240,
     preset_durations = [],
     login_url = null,
+    prefill_user = null,
 }) {
+    const encodedUnitCode = encodeURIComponent(unit?.kode_unit || '');
     const targetLoginUrl = login_url || `/login?redirect=${encodeURIComponent(`/scan/${unit?.kode_unit || ''}`)}`;
 
     // Form States
-    const [nama, setNama] = useState('');
-    const [email, setEmail] = useState('');
+    const [nama, setNama] = useState(prefill_user?.nama || '');
+    const [email, setEmail] = useState(prefill_user?.email || '');
     const [durasiMenit, setDurasiMenit] = useState(120); // Default 2 jam
     const [isCustomDuration, setIsCustomDuration] = useState(false);
     const [customJam, setCustomJam] = useState(5);
@@ -54,8 +56,9 @@ export default function GuestBorrow({
 
     const otpInputRefs = useRef([]);
 
-    // Check if current duration exceeds guest standard limit
-    const requiresOtp = durasiMenit > max_standard_duration_minutes;
+    // Check if current duration exceeds guest standard limit or item requires admin approval
+    const needsApproval = Boolean(barang?.perlu_persetujuan);
+    const requiresOtp = needsApproval || durasiMenit > max_standard_duration_minutes;
 
     // Countdown for OTP resend cooldown
     useEffect(() => {
@@ -127,7 +130,7 @@ export default function GuestBorrow({
         setLoading(true);
 
         try {
-            const response = await axios.post(`/guest/pinjam/${unit.kode_unit}`, {
+            const response = await axios.post(`/guest/pinjam/${encodedUnitCode}`, {
                 nama: nama.trim(),
                 email: email.trim(),
                 durasi_menit: durasiMenit,
@@ -207,7 +210,7 @@ export default function GuestBorrow({
         setOtpError(null);
 
         try {
-            const response = await axios.post(`/guest/pinjam/${unit.kode_unit}/verify-otp`, {
+            const response = await axios.post(`/guest/pinjam/${encodedUnitCode}/verify-otp`, {
                 email: email.trim(),
                 otp_code: code,
             });
@@ -234,7 +237,7 @@ export default function GuestBorrow({
         setOtpError(null);
 
         try {
-            const response = await axios.post(`/guest/pinjam/${unit.kode_unit}/resend-otp`, {
+            const response = await axios.post(`/guest/pinjam/${encodedUnitCode}/resend-otp`, {
                 email: email.trim(),
             });
 
@@ -497,14 +500,18 @@ export default function GuestBorrow({
                             )}
                             <div>
                                 <div className="text-xs font-bold">
-                                    {requiresOtp
+                                    {needsApproval
+                                        ? 'Peralatan Khusus (Perlu Persetujuan Admin)'
+                                        : requiresOtp
                                         ? 'Peminjaman Durasi Panjang (> 4 Jam)'
-                                        : 'Peminjaman Standar (≤ 4 Jam)'}
+                                        : 'Peminjaman Langsung (≤ 4 Jam)'}
                                 </div>
                                 <p className="text-[11px] mt-0.5 opacity-90 leading-relaxed">
-                                    {requiresOtp
-                                        ? 'Durasi ini melebihi batas tamu normal. Sistem akan mengirim kode OTP 6-digit ke email Anda untuk konfirmasi sebelum alat dapat digunakan.'
-                                        : 'Durasi berada dalam batas standar tamu. Peminjaman langsung disetujui tanpa perlu verifikasi kode OTP.'}
+                                    {needsApproval
+                                        ? 'Alat ini tetap dapat diajukan langsung tanpa login dengan verifikasi OTP 6-digit ke email Anda, lalu masuk ke antrean persetujuan Admin Workshop.'
+                                        : requiresOtp
+                                        ? 'Durasi ini melebihi batas standar. Sistem akan mengirim kode OTP 6-digit ke email Anda untuk konfirmasi sebelum alat dapat digunakan.'
+                                        : 'Durasi berada dalam batas standar. Peminjaman langsung aktif seketika tanpa perlu login maupun verifikasi kode OTP.'}
                                 </p>
                             </div>
                         </div>

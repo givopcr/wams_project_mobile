@@ -617,21 +617,29 @@ class UserWebController extends Controller
 
         // 3. Normalisasi format QR Unit Fisik
         // Payload dari admin bisa berbentuk:
+        // - "https://wams.web.id/scan/u/15"
         // - "http://localhost:8000/scan/3D Printer Anet LCD/SLA"
         // - "/scan/3D Printer Anet LCD/SLA"
         // - "scan/3D Printer Anet LCD/SLA"
         // - "3D Printer Anet LCD/SLA" (kode unit langsung)
-        $cleanKode = $raw;
-        if (preg_match('#(?:^|/)scan/(.+)$#i', $cleanKode, $matches)) {
-            $cleanKode = trim($matches[1]);
+        $unit = null;
+        if (preg_match('#^(?:scan/)?u/(\d+)$#i', ltrim($raw, '/'), $unitIdMatch)) {
+            $unit = BarangUnit::with(['barang.kategori', 'activeLogbook'])->find((int) $unitIdMatch[1]);
         }
 
-        // Cari unit berdasarkan kode_unit (exact match atau decode)
-        $unit = BarangUnit::with(['barang.kategori', 'activeLogbook'])
-            ->where('kode_unit', $cleanKode)
-            ->orWhere('kode_unit', urldecode($cleanKode))
-            ->orWhere('kode_unit', rawurldecode($cleanKode))
-            ->first();
+        $cleanKode = $raw;
+        if (! $unit) {
+            if (preg_match('#(?:^|/)scan/(.+)$#i', $cleanKode, $matches)) {
+                $cleanKode = trim($matches[1]);
+            }
+
+            // Cari unit berdasarkan kode_unit (exact match atau decode)
+            $unit = BarangUnit::with(['barang.kategori', 'activeLogbook'])
+                ->where('kode_unit', $cleanKode)
+                ->orWhere('kode_unit', urldecode($cleanKode))
+                ->orWhere('kode_unit', rawurldecode($cleanKode))
+                ->first();
+        }
 
         if (! $unit) {
             return response()->json([

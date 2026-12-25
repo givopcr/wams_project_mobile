@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Guest;
 
 use App\Http\Controllers\Controller;
 use App\Mail\GuestOtpMail;
+use App\Models\Barang;
 use App\Models\BarangUnit;
 use App\Models\GuestOtp;
 use App\Models\KategoriBarang;
 use App\Models\Logbook;
+use App\Models\TransaksiStok;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,47 +30,145 @@ class GuestPinjamController extends Controller
     protected int $maxStandardMinutes = 240;
 
     /**
-     * Menampilkan halaman peminjaman atau status unit berdasarkan scan QR
+     * Akses cepat unit berdasarkan ID numerik pendek (/scan/u/{id})
+     * Bebas masalah spasi/simbol saat dipindai lewat Kamera iOS & Google Lens.
      */
-    public function show(Request $request, string $kode_unit): Response|RedirectResponse
+    public function showById(Request $request, int $id): Response|RedirectResponse
     {
-        $kode_unit = trim(urldecode($kode_unit));
+        $unit = BarangUnit::with(['barang.kategori', 'activeLogbook'])->find($id);
 
-        // 1. Cek apakah QR yang di-scan adalah QR Kategori (contoh: kategori/1, scan/kategori/1, dll)
-        if (preg_match('#^(?:scan/)?kategori/(\d+)#i', $kode_unit, $katMatch)) {
-            $katId = (int) $katMatch[1];
-            if (auth()->check()) {
-                if (auth()->user()->role === 'user') {
-                    return redirect()->route('user.katalog', ['kategori_id' => $katId, 'mode' => 'category_list']);
-                }
-                return redirect()->route('admin.barang', ['kategori_id' => $katId]);
-            }
-
-            return redirect()->route('login', [
-                'redirect' => route('user.katalog', ['kategori_id' => $katId, 'mode' => 'category_list']),
-                'message' => 'Silakan masuk untuk melihat daftar alat pada kategori ini.',
+        if (! $unit) {
+            return Inertia::render('Guest/Unavailable', [
+                'type' => 'not_found',
+                'kode_unit' => "ID #{$id}",
+                'message' => "Unit dengan ID #{$id} tidak terdaftar di sistem WAMS.",
+                'login_url' => route('login'),
             ]);
         }
 
-        // Cek jika kode_unit cocok dengan qr_code kategori di database
+        return $this->handleUnitScan($request, $unit, $unit->kode_unit);
+    }
+
+    /**
+     * Menampilkan katalog publik rak/kategori langsung dari scan kamera HP tanpa wajib login (/scan/kategori/{id})
+     */
+    public function showCategory(Request $request, int $id): Response|RedirectResponse
+    {
+        if ($request->query('mode') === 'login') {
+            return redirect()->route('login', [
+                'redirect' => route('guest.scan.category', ['id' => $id]),
+            ]);
+        }
+
+        if (auth()->check() && ! $request->boolean('guest_preview') && $request->query('mode') !== 'guest') {
+            if (auth()->user()->role === 'user') {
+                return redirect()->route('user.katalog', ['kategori_id' => $id, 'mode' => 'category_list']);
+            }
+            if (auth()->user()->role === 'admin') {
+                return redirect()->route('admin.barang', ['kategori_id' => $id]);
+            }
+        }
+
+        $kategori = KategoriBarang::with(['barang.units'])->find($id);
+        $loginUrl = route('login', ['redirect' => route('guest.scan.category', ['id' => $id])]);
+
+        if (! $kategori) {
+            return Inertia::render('Guest/Unavailable', [
+                'type' => 'not_found',
+                'kode_unit' => "Kategori #{$id}",
+                'message' => "Rak / Kategori dengan ID #{$id} tidak ditemukan di sistem WAMS.",
+                'login_url' => $loginUrl,
+            ]);
+        }
+
+        $barangs = $kategori->barang->sortBy('nama_barang')->values()->map(function (Barang $b) use ($kategori) {
+            $isHabisPakai = $b->isHabisPakai();
+            $availUnits = $b->units->where('status', 'tersedia')->values()->map(fn (BarangUnit $u) => [
+                'id' => $u->id,
+                'kode_unit' => $u->kode_unit,
+                'kondisi' => $u->kondisi,
+                'scan_url' => route('guest.scan.unit', ['id' => $u->id]),
+            ]);
+
+            return [
+                'id' => $b->id,
+                'nama_barang' => $b->nama_barang,
+                'kode_barang' => $b->kode_barang,
+                'kategori' => $kategori->nama_kategori,
+                'lokasi' => $b->lokasi,
+                'detail_spesifikasi' => $b->detail_spesifikasi,
+                'gambar_url' => $b->gambar_url,
+                'is_habis_pakai' => $isHabisPakai,
+                'perlu_persetujuan' => (bool) $b->perlu_persetujuan,
+                'satuan' => $b->satuan ?: 'pcs',
+                'stok_saat_ini' => (float) ($b->stok_saat_ini ?? 0),
+                'total_unit' => $b->units->count(),
+                'tersedia_count' => $availUnits->count(),
+                'available_units' => $availUnits,
+            ];
+        });
+
+        return Inertia::render('Guest/Category', [
+            'kategori' => [
+                'id' => $kategori->id,
+                'nama_kategori' => $kategori->nama_kategori,
+                'tipe' => $kategori->tipe ?: 'aset',
+                'is_habis_pakai' => $kategori->isHabisPakai(),
+                'total_barang' => $barangs->count(),
+                'total_tersedia' => $kategori->isHabisPakai()
+                    ? $barangs->where('stok_saat_ini', '>', 0)->count()
+                    : $barangs->sum('tersedia_count'),
+            ],
+            'barangs' => $barangs,
+            'login_url' => $loginUrl,
+            'prefill_user' => auth()->user() ? [
+                'nama' => auth()->user()->nama,
+                'email' => auth()->user()->email,
+                'role' => auth()->user()->role,
+            ] : null,
+        ]);
+    }
+
+    /**
+     * Menampilkan halaman peminjaman atau status unit berdasarkan scan QR (/scan/{kode_unit})
+     */
+    public function show(Request $request, string $kode_unit): Response|RedirectResponse
+    {
+        $kode_unit = trim(rawurldecode($kode_unit));
+
+        // 0. Cek apakah mengarah ke format pendek u/{id}
+        if (preg_match('#^(?:scan/)?u/(\d+)$#i', $kode_unit, $unitMatch)) {
+            return $this->showById($request, (int) $unitMatch[1]);
+        }
+
+        // 1. Cek apakah QR yang di-scan adalah QR Kategori (contoh: kategori/1, scan/kategori/1, dll)
+        if (preg_match('#^(?:scan/)?kategori/(\d+)$#i', $kode_unit, $katMatch)) {
+            return $this->showCategory($request, (int) $katMatch[1]);
+        }
+
+        // Cek jika kode_unit cocok dengan qr_code kategori di database -> langsung buka Katalog Rak Publik (tanpa paksa login)
         $kategori = KategoriBarang::where('qr_code', $kode_unit)
             ->orWhere('qr_code', '/' . ltrim($kode_unit, '/'))
             ->orWhere('qr_code', '/scan/' . ltrim($kode_unit, '/'))
             ->first();
         if ($kategori) {
-            if (auth()->check()) {
-                if (auth()->user()->role === 'user') {
-                    return redirect()->route('user.katalog', ['kategori_id' => $kategori->id, 'mode' => 'category_list']);
-                }
-                return redirect()->route('admin.barang', ['kategori_id' => $kategori->id]);
-            }
-
-            return redirect()->route('login', [
-                'redirect' => route('user.katalog', ['kategori_id' => $kategori->id, 'mode' => 'category_list']),
-                'message' => 'Silakan masuk untuk melihat daftar alat pada kategori ini.',
-            ]);
+            return $this->showCategory($request, (int) $kategori->id);
         }
 
+        $unit = BarangUnit::with(['barang.kategori', 'activeLogbook'])
+            ->where('kode_unit', $kode_unit)
+            ->orWhere('kode_unit', urldecode($kode_unit))
+            ->orWhere('kode_unit', rawurldecode($kode_unit))
+            ->first();
+
+        return $this->handleUnitScan($request, $unit, $unit?->kode_unit ?? $kode_unit);
+    }
+
+    /**
+     * Handler terpadu untuk scan unit baik melalui /scan/u/{id} maupun /scan/{kode_unit}
+     */
+    private function handleUnitScan(Request $request, ?BarangUnit $unit, string $kode_unit): Response|RedirectResponse
+    {
         // Jika meminta mode login secara eksplisit lewat query (?mode=login)
         if ($request->query('mode') === 'login') {
             return redirect()->route('login', [
@@ -76,8 +176,7 @@ class GuestPinjamController extends Controller
             ]);
         }
 
-        // Jika pengguna terautentikasi, langsung arahkan sesuai role (User ke scanner mobile, Admin ke manajemen barang/unit)
-        // Kecuali jika secara eksplisit meminta preview mode tamu (?guest_preview=1 atau ?mode=guest)
+        // Jika pengguna terautentikasi, arahkan sesuai role kecuali meminta mode tamu (?guest_preview=1 atau ?mode=guest)
         if (auth()->check() && ! $request->boolean('guest_preview') && $request->query('mode') !== 'guest') {
             if (auth()->user()->role === 'user') {
                 return redirect()->route('user.scanner', ['code' => $kode_unit]);
@@ -87,14 +186,9 @@ class GuestPinjamController extends Controller
             }
         }
 
-        $unit = BarangUnit::with(['barang.kategori', 'activeLogbook'])
-            ->where('kode_unit', $kode_unit)
-            ->orWhere('kode_unit', rawurldecode($kode_unit))
-            ->first();
-
         $loginUrl = route('login', ['redirect' => route('guest.scan', ['kode_unit' => $kode_unit])]);
 
-        if (!$unit) {
+        if (! $unit) {
             return Inertia::render('Guest/Unavailable', [
                 'type' => 'not_found',
                 'kode_unit' => $kode_unit,
@@ -106,7 +200,7 @@ class GuestPinjamController extends Controller
         if ($unit->status === 'maintenance') {
             return Inertia::render('Guest/Unavailable', [
                 'type' => 'maintenance',
-                'kode_unit' => $kode_unit,
+                'kode_unit' => $unit->kode_unit,
                 'unit' => [
                     'kode_unit' => $unit->kode_unit,
                     'kondisi' => $unit->kondisi,
@@ -119,11 +213,10 @@ class GuestPinjamController extends Controller
         }
 
         if ($unit->status === 'dipinjam' || $unit->status === 'menunggu_persetujuan') {
-            $logbook = $unit->activeLogbook;
-            $isAuthorized = $this->isAuthorizedForGuestReturn($request, $logbook, $kode_unit);
+            $logbook = $this->findActiveOrPendingLogbook($unit);
+            $isAuthorized = $this->isAuthorizedForGuestReturn($request, $logbook, $unit->kode_unit);
 
-            if ($isAuthorized) {
-                // Tampilkan halaman status / pengembalian
+            if ($isAuthorized && $logbook) {
                 return Inertia::render('Guest/Status', [
                     'unit' => [
                         'id' => $unit->id,
@@ -135,6 +228,7 @@ class GuestPinjamController extends Controller
                     ],
                     'logbook' => [
                         'id' => $logbook->id,
+                        'status_transaksi' => $logbook->status_transaksi,
                         'tipe_peminjam' => $logbook->tipe_peminjam,
                         'peminjam_nama' => $logbook->peminjam_nama,
                         'peminjam_email' => $logbook->peminjam_email,
@@ -150,7 +244,7 @@ class GuestPinjamController extends Controller
 
             return Inertia::render('Guest/Unavailable', [
                 'type' => 'borrowed',
-                'kode_unit' => $kode_unit,
+                'kode_unit' => $unit->kode_unit,
                 'unit' => [
                     'kode_unit' => $unit->kode_unit,
                     'nama_barang' => $unit->barang?->nama_barang ?? 'Peralatan',
@@ -161,27 +255,16 @@ class GuestPinjamController extends Controller
                 'verification_error' => $hasVerificationAttempt
                     ? 'Nama dan email peminjam tidak sesuai dengan data peminjaman aktif unit ini.'
                     : null,
-                'message' => 'Unit barang ini sedang dipinjam.',
+                'message' => $unit->status === 'menunggu_persetujuan'
+                    ? 'Unit barang ini sedang dalam antrean persetujuan peminjaman.'
+                    : 'Unit barang ini sedang dipinjam.',
                 'login_url' => $loginUrl,
             ]);
         }
 
-        // Cegah bypass persetujuan admin untuk barang khusus pada mode tamu
-        if ($unit->barang?->perlu_persetujuan) {
-            return Inertia::render('Guest/Unavailable', [
-                'type' => 'restricted',
-                'kode_unit' => $kode_unit,
-                'unit' => [
-                    'kode_unit' => $unit->kode_unit,
-                    'nama_barang' => $unit->barang?->nama_barang ?? 'Peralatan Khusus',
-                    'kategori' => $unit->barang?->kategori?->nama_kategori ?? 'Umum',
-                ],
-                'message' => 'Barang ini memerlukan otorisasi khusus Admin Workshop. Silakan login menggunakan akun terdaftar untuk mengajukan peminjaman.',
-                'login_url' => $loginUrl,
-            ]);
-        }
+        $needsApproval = (bool) $unit->barang?->perlu_persetujuan;
 
-        // Unit tersedia untuk dipinjam
+        // Unit tersedia untuk dipinjam langsung (termasuk barang khusus dengan syarat verifikasi OTP Email)
         return Inertia::render('Guest/Borrow', [
             'unit' => [
                 'id' => $unit->id,
@@ -192,20 +275,29 @@ class GuestPinjamController extends Controller
             'barang' => [
                 'id' => $unit->barang?->id,
                 'nama_barang' => $unit->barang?->nama_barang,
-                'deskripsi' => $unit->barang?->deskripsi,
+                'deskripsi' => $unit->barang?->detail_spesifikasi ?? $unit->barang?->deskripsi,
                 'kategori' => $unit->barang?->kategori?->nama_kategori,
+                'perlu_persetujuan' => $needsApproval,
                 'gambar' => $unit->barang?->gambar ? asset('storage/' . $unit->barang->gambar) : null,
             ],
             'max_standard_duration_minutes' => $this->maxStandardMinutes,
             'preset_durations' => [
-                ['label' => '1 Jam', 'minutes' => 60, 'requires_otp' => false],
-                ['label' => '2 Jam', 'minutes' => 120, 'requires_otp' => false],
-                ['label' => '4 Jam (Maks Standar)', 'minutes' => 240, 'requires_otp' => false],
+                ['label' => '1 Jam', 'minutes' => 60, 'requires_otp' => $needsApproval],
+                ['label' => '2 Jam', 'minutes' => 120, 'requires_otp' => $needsApproval],
+                ['label' => '4 Jam (Maks Standar)', 'minutes' => 240, 'requires_otp' => $needsApproval],
                 ['label' => '8 Jam', 'minutes' => 480, 'requires_otp' => true],
                 ['label' => '1 Hari', 'minutes' => 1440, 'requires_otp' => true],
                 ['label' => '3 Hari', 'minutes' => 4320, 'requires_otp' => true],
             ],
             'login_url' => $loginUrl,
+            'prefill_user' => auth()->user() ? [
+                'nama' => auth()->user()->nama,
+                'email' => auth()->user()->email,
+                'role' => auth()->user()->role,
+                'admin_manage_url' => auth()->user()->role === 'admin'
+                    ? route('admin.barang', ['q' => $unit->kode_unit])
+                    : null,
+            ] : null,
         ]);
     }
 
@@ -233,10 +325,12 @@ class GuestPinjamController extends Controller
             ], 422);
         }
 
+        $kode_unit = trim(rawurldecode($kode_unit));
         $keperluanText = !empty($validated['keperluan']) ? trim($validated['keperluan']) : null;
 
         $unit = BarangUnit::with('barang')
             ->where('kode_unit', $kode_unit)
+            ->orWhere('kode_unit', urldecode($kode_unit))
             ->first();
 
         if (!$unit || $unit->status !== 'tersedia') {
@@ -246,28 +340,24 @@ class GuestPinjamController extends Controller
             ], 422);
         }
 
-        if ($unit->barang?->perlu_persetujuan) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Barang ini memerlukan persetujuan Admin Workshop dan hanya dapat diajukan melalui akun teknisi terdaftar.',
-            ], 403);
-        }
+        $canonicalKode = $unit->kode_unit;
+        $needsApproval = (bool) $unit->barang?->perlu_persetujuan;
 
-        $safeSlug = $this->sanitizeUnitSlug($unit->kode_unit);
+        $safeSlug = $this->sanitizeUnitSlug($canonicalKode);
         $fotoPinjamPath = 'peminjaman/guest_borrow_' . $safeSlug . '_' . time() . '_' . uniqid() . '.' . $parsedFoto['ext'];
         Storage::disk('public')->put($fotoPinjamPath, $parsedFoto['decoded']);
 
         $durasiMenit = (int) $validated['durasi_menit'];
 
-        // Jika durasi > batas standar (4 jam), butuh verifikasi OTP
-        if ($durasiMenit > $this->maxStandardMinutes) {
+        // Jika durasi > batas standar (4 jam) ATAU barang memerlukan persetujuan Admin, wajib verifikasi OTP Email
+        if ($needsApproval || $durasiMenit > $this->maxStandardMinutes) {
             $otp = (string) random_int(100000, 999999);
 
             // Simpan OTP ke database
             GuestOtp::create([
                 'email' => strtolower(trim($validated['email'])),
                 'guest_nama' => trim($validated['nama']),
-                'kode_unit' => $kode_unit,
+                'kode_unit' => $canonicalKode,
                 'durasi_menit' => $durasiMenit,
                 'keperluan' => $keperluanText,
                 'foto_pinjam' => $fotoPinjamPath,
@@ -299,8 +389,8 @@ class GuestPinjamController extends Controller
             ]);
         }
 
-        // Durasi <= 4 jam: Langsung disetujui tanpa OTP
-        return DB::transaction(function () use ($unit, $validated, $durasiMenit, $kode_unit, $keperluanText, $fotoPinjamPath) {
+        // Durasi <= 4 jam & bukan barang khusus: Langsung disetujui tanpa OTP
+        return DB::transaction(function () use ($unit, $validated, $durasiMenit, $canonicalKode, $keperluanText, $fotoPinjamPath) {
             $lockedUnit = BarangUnit::where('id', $unit->id)
                 ->where('status', 'tersedia')
                 ->lockForUpdate()
@@ -341,24 +431,29 @@ class GuestPinjamController extends Controller
                 'message' => 'Peminjaman berhasil diajukan.',
                 'return_token' => $returnToken,
                 'redirect_url' => route('guest.status', [
-                    'kode_unit' => $kode_unit,
+                    'kode_unit' => $canonicalKode,
                     'token' => $returnToken,
                 ]),
-            ])->withCookie(cookie($this->guestCookieName($kode_unit), $returnToken, 60 * 24 * 7));
+            ])->withCookie(cookie($this->guestCookieName($canonicalKode), $returnToken, 60 * 24 * 7));
         });
     }
 
     /**
-     * Verifikasi kode OTP peminjaman durasi panjang
+     * Verifikasi kode OTP peminjaman durasi panjang atau barang perlu persetujuan Admin
      */
     public function verifyOtp(Request $request, string $kode_unit): JsonResponse
     {
+        $kode_unit = trim(rawurldecode($kode_unit));
+
         $validated = $request->validate([
             'email' => ['required', 'email'],
             'otp_code' => ['required', 'string', 'size:6'],
         ]);
 
-        $unit = BarangUnit::where('kode_unit', $kode_unit)->first();
+        $unit = BarangUnit::with('barang')
+            ->where('kode_unit', $kode_unit)
+            ->orWhere('kode_unit', urldecode($kode_unit))
+            ->first();
         if (!$unit || $unit->status !== 'tersedia') {
             return response()->json([
                 'success' => false,
@@ -366,18 +461,13 @@ class GuestPinjamController extends Controller
             ], 422);
         }
 
-        if ($unit->barang?->perlu_persetujuan) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Barang ini memerlukan persetujuan Admin Workshop dan hanya dapat diajukan melalui akun teknisi terdaftar.',
-            ], 403);
-        }
-
+        $canonicalKode = $unit->kode_unit;
+        $needsApproval = (bool) $unit->barang?->perlu_persetujuan;
         $email = strtolower(trim($validated['email']));
         $otp = trim($validated['otp_code']);
 
         $latestOtp = GuestOtp::where('email', $email)
-            ->where('kode_unit', $kode_unit)
+            ->where('kode_unit', $canonicalKode)
             ->where('is_used', false)
             ->where('expires_at', '>', now())
             ->latest()
@@ -411,7 +501,7 @@ class GuestPinjamController extends Controller
 
         $otpRecord = $latestOtp;
 
-        return DB::transaction(function () use ($unit, $otpRecord, $kode_unit) {
+        return DB::transaction(function () use ($unit, $otpRecord, $canonicalKode, $needsApproval) {
             $lockedUnit = BarangUnit::where('id', $unit->id)
                 ->where('status', 'tersedia')
                 ->lockForUpdate()
@@ -424,12 +514,15 @@ class GuestPinjamController extends Controller
                 ], 422);
             }
 
-            $lockedUnit->update(['status' => 'dipinjam']);
+            $targetUnitStatus = $needsApproval ? 'menunggu_persetujuan' : 'dipinjam';
+            $targetTrxStatus = $needsApproval ? 'menunggu_persetujuan' : 'dipinjam';
+
+            $lockedUnit->update(['status' => $targetUnitStatus]);
             $otpRecord->update(['is_used' => true]);
 
             $returnToken = Str::random(40);
 
-            $logbook = Logbook::create([
+            Logbook::create([
                 'user_id' => null,
                 'barang_unit_id' => $lockedUnit->id,
                 'tipe_peminjam' => 'guest',
@@ -441,20 +534,22 @@ class GuestPinjamController extends Controller
                 'batas_kembali' => now()->addMinutes($otpRecord->durasi_menit),
                 'tanggal_kembali' => null,
                 'kondisi_kembali' => null,
-                'status_transaksi' => 'dipinjam',
+                'status_transaksi' => $targetTrxStatus,
                 'requires_verification' => true,
                 'return_token' => $returnToken,
             ]);
 
             return response()->json([
                 'success' => true,
-                'message' => 'Verifikasi berhasil! Peminjaman telah aktif.',
+                'message' => $needsApproval
+                    ? 'Verifikasi berhasil! Pengajuan peminjaman alat khusus telah dikirim dan menunggu persetujuan Admin.'
+                    : 'Verifikasi berhasil! Peminjaman telah aktif.',
                 'return_token' => $returnToken,
                 'redirect_url' => route('guest.status', [
-                    'kode_unit' => $kode_unit,
+                    'kode_unit' => $canonicalKode,
                     'token' => $returnToken,
                 ]),
-            ])->withCookie(cookie($this->guestCookieName($kode_unit), $returnToken, 60 * 24 * 7));
+            ])->withCookie(cookie($this->guestCookieName($canonicalKode), $returnToken, 60 * 24 * 7));
         });
     }
 
@@ -463,11 +558,16 @@ class GuestPinjamController extends Controller
      */
     public function resendOtp(Request $request, string $kode_unit): JsonResponse
     {
+        $kode_unit = trim(rawurldecode($kode_unit));
+
         $validated = $request->validate([
             'email' => ['required', 'email'],
         ]);
 
-        $unit = BarangUnit::with('barang')->where('kode_unit', $kode_unit)->first();
+        $unit = BarangUnit::with('barang')
+            ->where('kode_unit', $kode_unit)
+            ->orWhere('kode_unit', urldecode($kode_unit))
+            ->first();
         if (!$unit || $unit->status !== 'tersedia') {
             return response()->json([
                 'success' => false,
@@ -475,10 +575,11 @@ class GuestPinjamController extends Controller
             ], 422);
         }
 
+        $canonicalKode = $unit->kode_unit;
         $email = strtolower(trim($validated['email']));
 
         $latestOtp = GuestOtp::where('email', $email)
-            ->where('kode_unit', $kode_unit)
+            ->where('kode_unit', $canonicalKode)
             ->latest()
             ->first();
 
@@ -503,7 +604,7 @@ class GuestPinjamController extends Controller
         GuestOtp::create([
             'email' => $email,
             'guest_nama' => $latestOtp->guest_nama,
-            'kode_unit' => $kode_unit,
+            'kode_unit' => $canonicalKode,
             'durasi_menit' => $latestOtp->durasi_menit,
             'keperluan' => $latestOtp->keperluan,
             'foto_pinjam' => $latestOtp->foto_pinjam,
@@ -533,23 +634,28 @@ class GuestPinjamController extends Controller
     }
 
     /**
-     * Tiket digital peminjaman aktif tamu
+     * Tiket digital peminjaman aktif / menunggu persetujuan tamu
      */
     public function showStatus(Request $request, string $kode_unit): Response|RedirectResponse
     {
+        $kode_unit = trim(rawurldecode($kode_unit));
+
         $unit = BarangUnit::with(['barang.kategori', 'activeLogbook'])
             ->where('kode_unit', $kode_unit)
+            ->orWhere('kode_unit', urldecode($kode_unit))
             ->firstOrFail();
 
-        $logbook = $unit->activeLogbook;
-        if (!$logbook || $unit->status !== 'dipinjam') {
+        $canonicalKode = $unit->kode_unit;
+        $logbook = $this->findActiveOrPendingLogbook($unit);
+
+        if (!$logbook || !in_array($unit->status, ['dipinjam', 'menunggu_persetujuan'], true)) {
             if ($unit->status === 'tersedia') {
-                return redirect()->route('guest.scan', ['kode_unit' => $kode_unit]);
+                return redirect()->route('guest.scan.unit', ['id' => $unit->id]);
             }
 
             return Inertia::render('Guest/Unavailable', [
                 'type' => $unit->status === 'maintenance' ? 'maintenance' : 'not_borrowed',
-                'kode_unit' => $kode_unit,
+                'kode_unit' => $canonicalKode,
                 'unit' => [
                     'nama_barang' => $unit->barang?->nama_barang,
                     'kode_unit' => $unit->kode_unit,
@@ -559,14 +665,14 @@ class GuestPinjamController extends Controller
         }
 
         // Verifikasi otorisasi token atau kombinasi nama + email tamu sebelum menampilkan tiket pengembalian
-        $isAuthorized = $this->isAuthorizedForGuestReturn($request, $logbook, $kode_unit);
+        $isAuthorized = $this->isAuthorizedForGuestReturn($request, $logbook, $canonicalKode);
 
         if (!$isAuthorized) {
             $hasVerificationAttempt = $request->filled('email') || $request->filled('nama') || $request->filled('token');
 
             return Inertia::render('Guest/Unavailable', [
                 'type' => 'borrowed',
-                'kode_unit' => $kode_unit,
+                'kode_unit' => $canonicalKode,
                 'unit' => [
                     'kode_unit' => $unit->kode_unit,
                     'nama_barang' => $unit->barang?->nama_barang ?? 'Peralatan',
@@ -592,6 +698,7 @@ class GuestPinjamController extends Controller
             ],
             'logbook' => [
                 'id' => $logbook->id,
+                'status_transaksi' => $logbook->status_transaksi,
                 'tipe_peminjam' => $logbook->tipe_peminjam,
                 'peminjam_nama' => $logbook->peminjam_nama,
                 'peminjam_email' => $logbook->peminjam_email,
@@ -608,6 +715,8 @@ class GuestPinjamController extends Controller
      */
     public function submitReturn(Request $request, string $kode_unit): JsonResponse
     {
+        $kode_unit = trim(rawurldecode($kode_unit));
+
         $validated = $request->validate([
             'kondisi' => ['required', 'in:baik,rusak'],
             'catatan' => ['nullable', 'string', 'max:500'],
@@ -628,13 +737,17 @@ class GuestPinjamController extends Controller
 
         $unit = BarangUnit::with('activeLogbook')
             ->where('kode_unit', $kode_unit)
+            ->orWhere('kode_unit', urldecode($kode_unit))
             ->firstOrFail();
 
+        $canonicalKode = $unit->kode_unit;
         $logbook = $unit->activeLogbook;
         if (!$logbook || $unit->status !== 'dipinjam') {
             return response()->json([
                 'success' => false,
-                'message' => 'Barang ini sudah dikembalikan atau tidak dalam status dipinjam.',
+                'message' => $unit->status === 'menunggu_persetujuan'
+                    ? 'Pengajuan peminjaman ini masih menunggu persetujuan Admin Workshop.'
+                    : 'Barang ini sudah dikembalikan atau tidak dalam status dipinjam.',
             ], 422);
         }
 
@@ -646,7 +759,7 @@ class GuestPinjamController extends Controller
         }
 
         // Wajib verifikasi return_token untuk pengembalian tamu
-        $providedToken = $validated['token'] ?: $this->resolveGuestToken($request, $kode_unit);
+        $providedToken = $validated['token'] ?: $this->resolveGuestToken($request, $canonicalKode);
         if (empty($logbook->return_token) || ! $providedToken || ! hash_equals($logbook->return_token, $providedToken)) {
             return response()->json([
                 'success' => false,
@@ -684,7 +797,79 @@ class GuestPinjamController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Barang berhasil dikembalikan. Terima kasih telah menggunakan peralatan workshop WAMS!',
-        ])->withoutCookie($this->guestCookieName($kode_unit));
+        ])->withoutCookie($this->guestCookieName($canonicalKode));
+    }
+
+    /**
+     * Pencatatan pengambilan bahan habis pakai langsung dari halaman scan QR Kategori tanpa wajib login
+     */
+    public function submitConsumable(Request $request, int $barang_id): JsonResponse
+    {
+        $validated = $request->validate([
+            'nama' => ['required', 'string', 'min:2', 'max:100'],
+            'email' => ['required', 'email', 'max:150'],
+            'jumlah' => ['required', 'numeric', 'gt:0', 'max:10000'],
+            'keperluan' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        return DB::transaction(function () use ($validated, $barang_id) {
+            $barang = Barang::with('kategori')->lockForUpdate()->findOrFail($barang_id);
+
+            if (! $barang->isHabisPakai()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Barang ini bukan kategori bahan habis pakai.',
+                ], 422);
+            }
+
+            $jumlahPakai = (float) $validated['jumlah'];
+            $stokTersedia = (float) $barang->stok_saat_ini;
+
+            if ($stokTersedia < $jumlahPakai) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Stok tidak mencukupi. Sisa stok saat ini hanya {$stokTersedia} {$barang->satuan}.",
+                ], 422);
+            }
+
+            $sisaStok = round($stokTersedia - $jumlahPakai, 2);
+            $barang->stok_saat_ini = $sisaStok;
+            $barang->save();
+
+            $nama = trim($validated['nama']);
+            $email = strtolower(trim($validated['email']));
+            $keperluan = ! empty($validated['keperluan']) ? trim($validated['keperluan']) : 'Pengambilan via Scan QR';
+
+            TransaksiStok::create([
+                'barang_id' => $barang->id,
+                'user_id' => auth()->id(),
+                'tipe' => 'keluar',
+                'jumlah' => $jumlahPakai,
+                'sisa_stok' => $sisaStok,
+                'keterangan' => "[{$nama} - {$email}] {$keperluan}",
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => "Pengambilan {$jumlahPakai} {$barang->satuan} {$barang->nama_barang} berhasil dicatat.",
+                'sisa_stok' => $sisaStok,
+            ]);
+        });
+    }
+
+    /**
+     * Cari logbook yang sedang aktif ('dipinjam') atau menunggu persetujuan ('menunggu_persetujuan') untuk unit ini
+     */
+    private function findActiveOrPendingLogbook(BarangUnit $unit): ?Logbook
+    {
+        if ($unit->status === 'dipinjam' && $unit->activeLogbook) {
+            return $unit->activeLogbook;
+        }
+
+        return Logbook::where('barang_unit_id', $unit->id)
+            ->whereIn('status_transaksi', ['dipinjam', 'menunggu_persetujuan'])
+            ->latest('id')
+            ->first();
     }
 
     /**
