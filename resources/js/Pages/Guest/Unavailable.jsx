@@ -39,20 +39,17 @@ export default function GuestUnavailable({
             {/* Top Navbar */}
             <header className="bg-white border-b border-[#E0E0E0] sticky top-0 z-30 px-4 py-3 shadow-2xs">
                 <div className="max-w-lg mx-auto flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-lg bg-[#D84040] flex items-center justify-center text-white font-black text-sm shadow-xs">
                             W
                         </div>
-                        <div>
-                            <h1 className="text-sm font-bold text-[#1D1616] leading-tight">WAMS Workshop</h1>
-                            <p className="text-[10px] text-[#6B7280]">Status Peralatan</p>
-                        </div>
+                        <h1 className="text-base font-extrabold text-[#1D1616] tracking-tight">WAMS</h1>
                     </div>
                     <a
                         href={targetLoginUrl}
-                        className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#1D1616] hover:bg-black text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#1D1616] hover:bg-black text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
-                        <span>Masuk Akun</span>
+                        <span>Masuk</span>
                         <KeyRound size={12} />
                     </a>
                 </div>
@@ -245,16 +242,6 @@ export default function GuestUnavailable({
                             </div>
                         </>
                     )}
-                </div>
-
-                {/* Bottom Staff / Admin Quick Access */}
-                <div className="text-center text-xs text-[#6B7280] space-y-1">
-                    <p>
-                        Staf / Administrator workshop?{' '}
-                        <a href={targetLoginUrl} className="font-bold text-[#D84040] hover:underline">
-                            Masuk Akun Pengelola
-                        </a>
-                    </p>
                 </div>
             </main>
 

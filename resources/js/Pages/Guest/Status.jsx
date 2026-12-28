@@ -123,14 +123,11 @@ export default function GuestStatus({ unit, logbook }) {
             {/* Top Navbar */}
             <header className="bg-white border-b border-[#E0E0E0] sticky top-0 z-30 px-4 py-3 shadow-2xs">
                 <div className="max-w-lg mx-auto flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-lg bg-[#D84040] flex items-center justify-center text-white font-black text-sm shadow-xs">
                             W
                         </div>
-                        <div>
-                            <h1 className="text-sm font-bold text-[#1D1616] leading-tight">WAMS Workshop</h1>
-                            <p className="text-[10px] text-[#6B7280]">Tiket Peminjaman Digital</p>
-                        </div>
+                        <h1 className="text-base font-extrabold text-[#1D1616] tracking-tight">WAMS</h1>
                     </div>
                 </div>
             </header>
@@ -293,7 +290,7 @@ export default function GuestStatus({ unit, logbook }) {
                                         className="w-full py-3 bg-[#D84040] hover:bg-[#8E1616] text-white text-xs font-bold rounded-xl shadow-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
                                     >
                                         <RotateCcw size={15} />
-                                        <span>Kembalikan Barang Sekarang</span>
+                                        <span>Kembalikan</span>
                                     </button>
                                 </>
                             )}

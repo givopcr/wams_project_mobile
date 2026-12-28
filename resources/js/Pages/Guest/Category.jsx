@@ -116,20 +116,15 @@ export default function GuestCategory({
                         <div className="w-8 h-8 rounded-lg bg-[#D84040] flex items-center justify-center text-white font-black text-sm shadow-xs shrink-0">
                             W
                         </div>
-                        <div className="min-w-0">
-                            <h1 className="text-sm font-bold text-[#1D1616] leading-tight truncate">
-                                WAMS Workshop
-                            </h1>
-                            <p className="text-[10px] text-[#6B7280] truncate">
-                                Katalog Rak QR • Pinjam Langsung Tanpa Login
-                            </p>
-                        </div>
+                        <h1 className="text-base font-extrabold text-[#1D1616] tracking-tight truncate">
+                            WAMS
+                        </h1>
                     </div>
                     <a
                         href={login_url}
-                        className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#1D1616] hover:bg-black text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                        className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#1D1616] hover:bg-black text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
                     >
-                        <span>Masuk Akun</span>
+                        <span>Masuk</span>
                         <KeyRound size={12} />
                     </a>
                 </div>

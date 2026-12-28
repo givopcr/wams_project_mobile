@@ -12,8 +12,6 @@ import {
     AlertCircle,
     ArrowRight,
     RefreshCw,
-    Sparkles,
-    ChevronRight,
     Info,
     KeyRound,
     Camera,
@@ -263,20 +261,17 @@ export default function GuestBorrow({
             {/* Top Navbar */}
             <header className="bg-white border-b border-[#E0E0E0] sticky top-0 z-30 px-4 py-3 shadow-2xs">
                 <div className="max-w-lg mx-auto flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-lg bg-[#D84040] flex items-center justify-center text-white font-black text-sm shadow-xs">
                             W
                         </div>
-                        <div>
-                            <h1 className="text-sm font-bold text-[#1D1616] leading-tight">WAMS Workshop</h1>
-                            <p className="text-[10px] text-[#6B7280]">Peminjaman Alat Workshop</p>
-                        </div>
+                        <h1 className="text-base font-extrabold text-[#1D1616] tracking-tight">WAMS</h1>
                     </div>
                     <a
                         href={targetLoginUrl}
-                        className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#1D1616] hover:bg-black text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                        className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#1D1616] hover:bg-black text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
                     >
-                        <span>Masuk Akun</span>
+                        <span>Masuk</span>
                         <KeyRound size={12} />
                     </a>
                 </div>
@@ -284,47 +279,6 @@ export default function GuestBorrow({
 
             {/* Main Content Area */}
             <main className="flex-1 max-w-lg w-full mx-auto p-4 space-y-4">
-                {/* Pilihan Mode Akses: Tamu vs Akun Terdaftar */}
-                <div className="bg-white border border-[#E0E0E0] rounded-2xl p-1.5 shadow-2xs">
-                    <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#EEEEEE] rounded-xl text-xs">
-                        <div className="py-2.5 px-3 rounded-lg font-extrabold bg-white text-[#1D1616] shadow-xs flex items-center justify-center gap-1.5 select-none border border-[#E0E0E0]/80">
-                            <User size={14} className="text-[#D84040]" />
-                            <span>Mode Tamu (Guest)</span>
-                        </div>
-                        <a
-                            href={targetLoginUrl}
-                            className="py-2.5 px-3 rounded-lg font-bold text-[#6B7280] hover:text-[#1D1616] hover:bg-white/60 transition-all flex items-center justify-center gap-1.5 cursor-pointer text-center"
-                        >
-                            <KeyRound size={13} className="text-[#6B7280]" />
-                            <span>Masuk Akun Member / Admin</span>
-                            <ArrowRight size={12} className="opacity-70" />
-                        </a>
-                    </div>
-                </div>
-
-                {/* Banner Edukasi Opsi Login */}
-                <div className="p-3.5 bg-gradient-to-r from-red-50 to-orange-50 border border-red-200/90 rounded-2xl flex items-start justify-between gap-3 shadow-2xs">
-                    <div className="flex items-start gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-xl bg-white border border-red-200 text-[#D84040] flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
-                            <Sparkles size={16} />
-                        </div>
-                        <div className="min-w-0">
-                            <h4 className="text-xs font-bold text-[#1D1616]">
-                                Punya Akun WAMS (Mahasiswa / Staf / Admin)?
-                            </h4>
-                            <p className="text-[11px] text-[#6B7280] mt-0.5 leading-relaxed">
-                                Masuk dengan akun Anda agar peminjaman tercatat di riwayat profil, durasi lebih fleksibel, dan tanpa verifikasi email tamu.
-                            </p>
-                        </div>
-                    </div>
-                    <a
-                        href={targetLoginUrl}
-                        className="shrink-0 px-3 py-1.5 bg-[#D84040] hover:bg-[#8E1616] text-white text-[11px] font-bold rounded-lg shadow-xs transition-colors flex items-center gap-1 cursor-pointer"
-                    >
-                        <span>Login</span>
-                        <ChevronRight size={12} />
-                    </a>
-                </div>
                 {/* Unit / Item Overview Card */}
                 <div className="bg-white border border-[#E0E0E0] rounded-2xl p-4 shadow-2xs">
                     <div className="flex items-start gap-3.5">
@@ -573,16 +527,16 @@ export default function GuestBorrow({
                         />
                     </div>
 
-                    {/* Alasan / Keperluan (Opsional) */}
+                    {/* Keperluan (Opsional) */}
                     <div>
                         <label className="block text-xs font-bold text-[#1D1616] mb-1.5">
-                            Keperluan / Alasan <span className="text-[#6B7280] font-normal">(Opsional - Boleh Dikosongkan)</span>
+                            Keperluan <span className="text-[#6B7280] font-normal">(Opsional)</span>
                         </label>
                         <textarea
                             rows={2}
                             value={keperluan}
                             onChange={(e) => setKeperluan(e.target.value)}
-                            placeholder="Jelaskan keperluan peminjaman (boleh dikosongkan)..."
+                            placeholder="(boleh dikosongkan)"
                             className="w-full px-3.5 py-2.5 bg-white border border-[#E0E0E0] rounded-xl text-xs text-[#1D1616] placeholder-[#8C93A0] focus:outline-none focus:border-[#D84040]"
                         />
                     </div>
@@ -610,15 +564,6 @@ export default function GuestBorrow({
                             </>
                         )}
                     </button>
-
-                    <div className="text-center pt-1 border-t border-[#E0E0E0]/60">
-                        <p className="text-[11px] text-[#6B7280]">
-                            Ingin peminjaman ini tercatat di profil Anda?{' '}
-                            <a href={targetLoginUrl} className="font-bold text-[#D84040] hover:underline">
-                                Masuk dengan Akun WAMS
-                            </a>
-                        </p>
-                    </div>
                 </form>
             </main>
 
